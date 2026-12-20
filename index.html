@@ -69,7 +69,7 @@
   #hotbar { position:absolute; left:50%; transform:translateX(-50%);
     bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     display:flex; gap:4px; direction:ltr; pointer-events:auto; }
-  .slot { width:min(54px,6.35vw); height:min(54px,6.35vw); padding:0; position:relative; background:rgba(10,12,10,.72);
+  .slot { width:min(48px,5.05vw); height:min(48px,5.05vw); padding:0; position:relative; background:rgba(10,12,10,.72);
     border:2px solid rgba(255,255,255,.30); border-radius:8px; cursor:pointer;
     box-shadow:0 6px 16px rgba(0,0,0,.5); transition:transform .12s, border-color .12s; }
   .slot canvas { width:100%; height:100%; display:block; border-radius:4px; }
@@ -105,6 +105,8 @@
     opacity:0; transition:opacity .3s; max-width:88vw; }
   #dmg { position:fixed; inset:0; pointer-events:none; z-index:6; opacity:0;
     background:radial-gradient(ellipse at center, transparent 42%, rgba(190,20,10,.55) 100%); transition:opacity .45s; }
+  #saveDot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-start:7px;
+    background:#ff8a3a;opacity:0;transition:opacity .5s;box-shadow:0 0 8px #ff8a3a;vertical-align:middle}
   /* Phase 3: storage chest */
   .chestCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:right}
   .chestCols h3{margin:6px 0 8px;font-size:16px;color:#f0d49a}
@@ -682,7 +684,7 @@
 <div class="hud" id="hud" style="display:none">
   <div id="compass"><div id="compassInner"></div><div id="compassMarks"></div><div id="compassNeedle"></div></div>
   <div id="stats" class="plate">
-    <div><span id="dayLabel">Day</span> <span id="dayNum">1</span> · <span id="clock">Morning</span></div>
+    <div><span id="dayLabel">Day</span> <span id="dayNum">1</span> · <span id="clock">Morning</span> · <span id="tempNum">20°</span><span id="saveDot" title=""></span></div>
     <div class="scrap"><span id="scrapLabel">Scrap</span>: <span id="scrapNum">0</span></div>
   </div>
   <div id="quest" class="plate"><b id="questLabel">Objective</b><span id="questText"></span></div>
@@ -957,7 +959,7 @@
   <div class="panel craftPanel">
     <h2 id="craftTitle">Backpack &amp; Crafting</h2>
     <p><span id="craftScrapLbl">Scrap</span>: <b id="craftScrap" style="color:#f0b429">0</b> <span id="craftScrapHelp">— from barrels, crates and metal.</span>
-       <span id="equipLine"></span></p>
+       <span id="equipLine"></span> <span id="weightLine"></span></p>
     <div id="invGrid"></div>
     <div id="craftTabs"></div>
     <div id="craftProgress"><div id="craftProgressFill"></div></div>
@@ -987,7 +989,7 @@
     <h2 id="mapTitle">Island Map</h2>
     <canvas id="mapCanvas" width="640" height="640"></canvas>
     <p id="mapLegend"></p>
-    <div class="rowbtns"><button class="primary" id="mapClose">Back to game</button></div>
+    <div class="rowbtns"><button id="mapMarker">حط علامة عندي</button><button class="primary" id="mapClose">Back to game</button></div>
   </div>
 </div>
 
@@ -1780,16 +1782,24 @@ var BLOCKS={
  31:{t:5,s:5,b:5,hard:.55,drop:"door",name:"باب مفتوح",col:0x8a683d,glass:true},
  32:{t:5,s:5,b:5,hard:.55,drop:"chest",name:"صندوق تخزين",col:0x8a683d,prop:true},
  33:{t:28,s:6,b:6,hard:.45,drop:"bed",name:"فرشة نوم",col:0xa85a24,prop:true},
- 34:{t:15,s:6,b:6,hard:.25,drop:"torch",name:"مشعل",col:0xff8a3a,prop:true}
+ 34:{t:15,s:6,b:6,hard:.25,drop:"torch",name:"مشعل",col:0xff8a3a,prop:true},
+ 35:{t:5,s:5,b:5,hard:.6,drop:"workbench",name:"طاولة صناعة",col:0x8a683d,prop:true},
+ 36:{t:10,s:10,b:10,hard:1.1,drop:"forge",name:"فرن صهر",col:0x6a4a3a,prop:true},
+ 37:{t:5,s:5,b:5,hard:.35,drop:"trap",name:"فخ صيد",col:0x7a5c38,prop:true},
+ 38:{t:5,s:5,b:5,hard:.35,drop:"signpost",name:"لوحة إشارة",col:0x9a7448,prop:true}
 };
 var ITEM_BLOCK={dirt:2,stone:3,plank:5,log:6,sand:7,metal:9,glass:11,campfire:14,
-  foundation:23,wall:5,roof:24,door:30,stairs:5,chest:32,bed:33,torch:34};
+  foundation:23,wall:5,roof:24,door:30,stairs:5,chest:32,bed:33,torch:34,
+  workbench:35,forge:36,trap:37,signpost:38};
 var ITEM_NAME={dirt:"تراب",stone:"حجر",plank:"ألواح خشب",log:"جذع",sand:"رمل",metal:"معدن",
   glass:"زجاج",campfire:"نار مخيم",scrap:"خردة",sulfur:"كبريت",berries:"توت",meat:"لحم نيّ",
   bandage:"ضمادة",foundation:"أساس حجري",wall:"جدار خشب",roof:"سقف معدني",door:"باب",
   stairs:"سلالم",hide:"جلد",fish:"سمك نيّ",cookedMeat:"لحم مطبوخ",cookedFish:"سمك مطبوخ",
   hatchet:"فأس حجرية",spear:"رمح",jacket:"جاكيت جلد",chest:"صندوق تخزين",bed:"فرشة نوم",
-  torch:"مشعل",metalHatchet:"فأس معدنية",metalSpear:"رمح معدني",metalArmor:"درع معدني",bow:"قوس صيد",arrow:"سهم"};
+  torch:"مشعل",metalHatchet:"فأس معدنية",metalSpear:"رمح معدني",metalArmor:"درع معدني",bow:"قوس صيد",arrow:"سهم",
+  workbench:"طاولة صناعة",forge:"فرن صهر",trap:"فخ صيد",signpost:"لوحة إشارة",
+  waterskin:"قربة مي",bait:"طُعم سمك",backpack:"شنطة كبيرة",diveTank:"أسطوانة هوا",
+  diveLight:"كشاف غوص",fins:"زعانف سباحة",pistol:"مسدس خردة",ammo:"رصاص"};
 var ITEM_NAME_EN={dirt:"Dirt",stone:"Stone",plank:"Wood planks",log:"Log",sand:"Sand",
   metal:"Metal",glass:"Glass",campfire:"Campfire",scrap:"Scrap",sulfur:"Sulfur",
   berries:"Berries",meat:"Raw meat",bandage:"Bandage",foundation:"Stone foundation",
@@ -1797,16 +1807,21 @@ var ITEM_NAME_EN={dirt:"Dirt",stone:"Stone",plank:"Wood planks",log:"Log",sand:"
   fish:"Raw fish",cookedMeat:"Cooked meat",cookedFish:"Cooked fish",
   hatchet:"Stone hatchet",spear:"Spear",jacket:"Leather jacket",chest:"Storage chest",
   bed:"Sleeping bed",torch:"Torch",metalHatchet:"Metal hatchet",metalSpear:"Metal spear",
-  metalArmor:"Metal armour",bow:"Hunting bow",arrow:"Arrow"};
+  metalArmor:"Metal armour",bow:"Hunting bow",arrow:"Arrow",
+  workbench:"Workbench",forge:"Forge",trap:"Hunting trap",signpost:"Signpost",
+  waterskin:"Waterskin",bait:"Fish bait",backpack:"Large backpack",diveTank:"Air tank",
+  diveLight:"Dive light",fins:"Swim fins",pistol:"Scrap pistol",ammo:"Bullets"};
 var BLOCK_NAME_EN={1:"Grass",2:"Dirt",3:"Stone",4:"Packed gravel",5:"Wood planks",
   6:"Tree trunk",7:"Sand",8:"Leaves",9:"Rusty metal",10:"Concrete",11:"Glass",
   12:"Gravel",13:"Brick",14:"Campfire",15:"Snow",16:"Pine branches",17:"Autumn leaves",
   18:"Sandstone",19:"Mud",20:"Cactus",21:"Iron ore",22:"Sulfur ore",23:"Stone brick",
   24:"Metal roof",25:"Swamp grass",26:"Clay",27:"Ice",28:"Thatch",29:"Basalt",
-  30:"Wooden door",31:"Open door",32:"Storage chest",33:"Sleeping bed",34:"Torch"};
+  30:"Wooden door",31:"Open door",32:"Storage chest",33:"Sleeping bed",34:"Torch",
+  35:"Workbench",36:"Forge",37:"Hunting trap",38:"Signpost"};
 var NAME_EN={"برميل خردة":"Scrap barrel","صندوق مؤونة":"Supply crate","شجيرة توت":"Berry bush",
   "ذئب":"Wolf","خنزير بري":"Boar","غزال":"Deer","أرنب":"Rabbit","دجاجة":"Chicken","دب":"Bear",
-  "المدينة":"Town","المصنع":"Factory","القاعدة":"Base","الشط":"Beach","البحيرة":"Lake","الكهف":"Cave","الشعاب":"Reef"};
+  "المدينة":"Town","المصنع":"Factory","القاعدة":"Base","الشط":"Beach","البحيرة":"Lake","الكهف":"Cave","الشعاب":"Reef",
+  "علامتي":"My marker","حطام السفينة":"Shipwreck"};
 function L(ar,en){ return SET.language==="en"?en:ar; }
 function itemName(k){ return SET.language==="en"?(ITEM_NAME_EN[k]||k):(ITEM_NAME[k]||k); }
 function blockName(t){ return SET.language==="en"?(BLOCK_NAME_EN[t]||"Block"):BLOCKS[t].name; }
@@ -2782,7 +2797,50 @@ function makePropGroup(type,x,y,z){
     var fl2=new THREE.Sprite(fl.material.clone()); fl2.material.opacity=.55;
     fl2.scale.set(.25,.4,1); fl2.position.set(-.05,1.3,0); grp.add(fl2);
     campfireFlames.push({a:fl,b:fl2,phase:r()*9,grp:grp,s:.5});
+  } else if(type===35){ /* Phase 5 workbench: plank top, legs, vice, tools */
+    bx(.98,.1,.72,5,0,.78,0);
+    [[-.42,-.28],[.42,-.28],[-.42,.28],[.42,.28]].forEach(function(o){
+      bx(.1,.78,.1,6,o[0],.39,o[1]); });
+    bx(.9,.08,.6,6,0,.18,0);
+    bx(.22,.16,.2,10,-.3,.92,0);
+    bx(.3,.05,.12,9,.18,.86,.12,.5);
+    bx(.05,.05,.34,6,.34,.86,-.1,-.4);
+    grp.rotation.y=(r()*4|0)*Math.PI/2;
+  } else if(type===36){ /* Phase 5 forge: stone body, glowing mouth, chimney */
+    bx(.95,.85,.85,23,0,.43,0);
+    bx(.6,.45,.1,29,0,.4,.44);
+    var glow=new THREE.Mesh(new THREE.PlaneGeometry(.44,.32),
+      new THREE.MeshBasicMaterial({color:0xff7a26}));
+    glow.position.set(0,.4,.5); grp.add(glow);
+    bx(.34,.75,.34,23,.18,1.2,-.15);
+    bx(.98,.1,.88,10,0,.9,0);
+    var fl3=new THREE.Sprite(new THREE.SpriteMaterial({map:makeFlameTexture(),
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.9}));
+    fl3.scale.set(.5,.7,1); fl3.position.set(0,.45,.55); grp.add(fl3);
+    var fl4=new THREE.Sprite(fl3.material.clone()); fl4.material.opacity=.5;
+    fl4.scale.set(.3,.45,1); fl4.position.set(0,.4,.55); grp.add(fl4);
+    campfireFlames.push({a:fl3,b:fl4,phase:r()*9,grp:grp,s:.65});
+    grp.rotation.y=(r()*4|0)*Math.PI/2;
+  } else if(type===37){ /* Phase 6 trap: sprung jaw ring on a plank base */
+    bx(.8,.07,.8,5,0,.04,0);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(.3,.035,7,18),
+      new THREE.MeshStandardMaterial({color:0x8a9296,roughness:.45,metalness:.7,flatShading:true}));
+    ring.rotation.x=Math.PI/2; ring.position.y=.1; ring.castShadow=true; grp.add(ring);
+    for(var ti=0;ti<8;ti++){ var tooth=new THREE.Mesh(
+      new THREE.ConeGeometry(.03,.13,4),
+      new THREE.MeshStandardMaterial({color:0xb4bcc0,roughness:.4,metalness:.6,flatShading:true}));
+      var ta=ti/8*Math.PI*2;
+      tooth.position.set(Math.cos(ta)*.3,.16,Math.sin(ta)*.3);
+      tooth.rotation.z=-Math.cos(ta)*.5; tooth.rotation.x=Math.sin(ta)*.5;
+      grp.add(tooth); }
+    bx(.16,.05,.16,28,0,.1,0,0,0xc46a5a);
+  } else if(type===38){ /* Phase 8 signpost: pole + two direction boards */
+    bx(.09,1.5,.09,6,0,.75,0);
+    bx(.72,.2,.05,5,.14,1.28,0,.35);
+    bx(.6,.18,.05,5,-.12,.98,0,-.5);
+    grp.rotation.y=r()*Math.PI*2;
   }
+  grp.userData.type=type;
   scene.add(grp);
   return grp;
 }
@@ -2794,10 +2852,10 @@ function syncPropVisual(x,y,z,type,on){
     campfireFlames=campfireFlames.filter(function(f){return f.grp!==propVis[key];});
     delete propVis[key];
   }
-  if(type===34){
+  if(type===34||type===36){
     torches=torches.filter(function(c){
       return !(Math.floor(c.x)===x&&Math.floor(c.y)===y&&Math.floor(c.z)===z); });
-    if(on)torches.push(new THREE.Vector3(x+.45,y+1.35,z+.5));
+    if(on)torches.push(new THREE.Vector3(x+.45,y+(type===36?.6:1.35),z+.5));
   }
 }
 function rebuildPropVisuals(){
@@ -2806,7 +2864,7 @@ function rebuildPropVisuals(){
   campfireFlames=campfireFlames.filter(function(f){ return (f.s||1)===1; });
   for(var x=-HALF;x<HALF;x++)for(var z=-HALF;z<HALF;z++)for(var y=0;y<H;y++){
     var t=getBlock(x,y,z);
-    if(t===32||t===33||t===34)syncPropVisual(x,y,z,t,true);
+    if(t>=32&&t<=38)syncPropVisual(x,y,z,t,true);
   }
 }
 
@@ -3738,13 +3796,17 @@ var G={ started:false, paused:false, dead:false, time:.40, day:1, hp:100, food:1
   water:100, stam:100, oxygen:100, underwater:false, exhausted:false, coldToast:0, fishCd:0,
   kills:0, placed:0, wood:0, stoneGot:0, scrapGot:0, questIdx:0, swing:0, bob:0,
   pearls:0, fishCaught:0, toolSwitch:0, reach:0, respawnBed:null, slept:0,
-  chestsPlaced:0, bedsPlaced:0 };
+  chestsPlaced:0, bedsPlaced:0, temp:20, skinFill:0, benchesPlaced:0,
+  forgesPlaced:0, trapsCaught:0, spoilT:300, discovered:{}, chartCells:{},
+  marker:null, trapsArmed:{}, dura:{}, overloaded:false, placeFail:"" };
 var inv={dirt:0,stone:0,plank:12,log:0,sand:0,metal:0,glass:0,campfire:1,
          scrap:0,sulfur:0,berries:3,meat:0,bandage:0,foundation:0,wall:4,roof:0,
          door:0,stairs:0,hide:0,fish:0,cookedMeat:0,cookedFish:0,
          hatchet:0,spear:0,jacket:0,chest:0,bed:0,torch:0,
-         metalHatchet:0,metalSpear:0,metalArmor:0,bow:0,arrow:0};
-var HOTBAR=["dirt","plank","stone","foundation","wall","roof","door","stairs","glass","metal","campfire","chest","bed","torch"];
+         metalHatchet:0,metalSpear:0,metalArmor:0,bow:0,arrow:0,
+         workbench:0,forge:0,trap:0,signpost:0,waterskin:0,bait:0,
+         backpack:0,diveTank:0,diveLight:0,fins:0,pistol:0,ammo:0};
+var HOTBAR=["dirt","plank","stone","foundation","wall","roof","door","stairs","glass","metal","campfire","chest","bed","torch","workbench","forge","trap","signpost"];
 var selSlot=1;
 var editsLog=[]; /* for multiplayer state sync */
 var net={ online:false, room:"", name:PROFILE.name||"عمّار", id:"p"+Math.random().toString(36).slice(2,9),
@@ -3855,7 +3917,8 @@ function fitViewmodel(){ var port=camera.aspect<1; vm.position.x=port?.2:.42; vm
 var axe=new THREE.Group();
 var toolKind="", weaponMode="melee", arrowsFly=[];
 function buildTool(){
-  var want=(weaponMode==="bow"&&inv.bow)?"bow":inv.metalSpear?"metalSpear":inv.spear?"spear":
+  var want=(weaponMode==="pistol"&&inv.pistol)?"pistol":
+    (weaponMode==="bow"&&inv.bow)?"bow":inv.metalSpear?"metalSpear":inv.spear?"spear":
     (inv.metalHatchet?"metalHatchet":inv.hatchet?"hatchet":"axe");
   if(want===toolKind)return;
   toolKind=want;
@@ -3908,6 +3971,22 @@ function buildTool(){
         new THREE.MeshStandardMaterial({color:0xa83226,roughness:.9,flatShading:true}));
       fl.rotation.x=Math.PI/2; fl.position.set(-.02,0,.06); axe.add(fl);
     }
+    return;
+  }
+  if(want==="pistol"){ /* Phase 9 scrap pistol viewmodel */
+    var steel=new THREE.MeshStandardMaterial({color:0x4a5054,roughness:.42,metalness:.7,flatShading:true});
+    var rusty=new THREE.MeshStandardMaterial({color:0x8a5a38,roughness:.8,metalness:.3,flatShading:true});
+    var barrel=new THREE.Mesh(new THREE.CylinderGeometry(.028,.032,.34,9),steel);
+    barrel.rotation.x=Math.PI/2; barrel.position.set(-.02,-.02,-.22); axe.add(barrel);
+    var body=new THREE.Mesh(new THREE.BoxGeometry(.055,.09,.2),rusty);
+    body.position.set(-.02,-.05,-.05); axe.add(body);
+    var grip2=new THREE.Mesh(new THREE.BoxGeometry(.05,.17,.07),
+      new THREE.MeshStandardMaterial({color:0x5d4028,roughness:.95}));
+    grip2.position.set(-.02,-.17,.02); grip2.rotation.x=.32; axe.add(grip2);
+    var cyl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.06,10),steel);
+    cyl.rotation.z=Math.PI/2; cyl.position.set(-.02,-.05,-.1); axe.add(cyl);
+    var sight=new THREE.Mesh(new THREE.BoxGeometry(.012,.035,.012),steel);
+    sight.position.set(-.02,.025,-.36); axe.add(sight);
     return;
   }
   if(want==="spear"||want==="metalSpear"){
@@ -4040,6 +4119,28 @@ function heldMiniModel(item){
     var tf=new THREE.Sprite(new THREE.SpriteMaterial({map:makeFlameTexture(),
       transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.95}));
     tf.scale.set(.2,.3,1); tf.position.set(-.03,.24,0); grp.add(tf);
+  } else if(item==="workbench"){
+    piece(new THREE.BoxGeometry(.46,.06,.34),5,0,.08,0);
+    piece(new THREE.BoxGeometry(.05,.3,.05),6,-.19,-.1,-.13);
+    piece(new THREE.BoxGeometry(.05,.3,.05),6,.19,-.1,-.13);
+    piece(new THREE.BoxGeometry(.05,.3,.05),6,-.19,-.1,.13);
+    piece(new THREE.BoxGeometry(.05,.3,.05),6,.19,-.1,.13);
+    piece(new THREE.BoxGeometry(.12,.09,.1),10,-.13,.16,0);
+  } else if(item==="forge"){
+    piece(new THREE.BoxGeometry(.42,.38,.38),25,0,-.04,0);
+    piece(new THREE.BoxGeometry(.16,.3,.16),25,.08,.3,-.06);
+    var fg=new THREE.Mesh(new THREE.PlaneGeometry(.2,.16),
+      new THREE.MeshBasicMaterial({color:0xff7a26}));
+    fg.position.set(0,-.06,.2); grp.add(fg);
+  } else if(item==="trap"){
+    piece(new THREE.BoxGeometry(.4,.04,.4),5,0,-.12,0);
+    var tr=new THREE.Mesh(new THREE.TorusGeometry(.15,.02,6,16),
+      new THREE.MeshStandardMaterial({color:0x8a9296,roughness:.45,metalness:.7}));
+    tr.rotation.x=Math.PI/2; tr.position.y=-.06; grp.add(tr);
+  } else if(item==="signpost"){
+    piece(new THREE.BoxGeometry(.05,.5,.05),6,0,0,0);
+    piece(new THREE.BoxGeometry(.36,.1,.03),5,.07,.16,0,0,.3,0);
+    piece(new THREE.BoxGeometry(.3,.09,.03),5,-.06,.02,0,0,-.4,0);
   } else if(item==="campfire"){
     for(var j=0;j<4;j++){
       var logGeo=new THREE.CylinderGeometry(.035,.045,.4,7);
@@ -4110,7 +4211,8 @@ function updatePlayer(dt){
     if(collides(player.pos.x,player.pos.y,player.pos.z))player.crouch=true; }
   var sprint=(player.sprint||keys.ShiftLeft||keys.ShiftRight)&&!G.exhausted&&
              (!player.crouch||player.inWater);
-  var speed=player.inWater?(sprint?5.6:3.6):(player.crouch?2.6:sprint?7.9:5.2);
+  var speed=player.inWater?(sprint?5.6:3.6)*(inv.fins?1.38:1):
+    (player.crouch?2.6:sprint?7.9:5.2)*(G.overloaded?.72:1);
   var sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
   var vx=(-sin*fwd+cos*str)*speed, vz=(-cos*fwd-sin*str)*speed;
   var accel=player.onGround||player.inWater?14:3.2;
@@ -4119,7 +4221,7 @@ function updatePlayer(dt){
   if(player.inWater){
     /* swim: jump = surface, crouch = dive, gentle buoyancy otherwise */
     var dive=(input.crouch||keys.KeyC||keys.ControlLeft);
-    var vyT=(input.jump||keys.Space)?3.3:dive?-3.1:
+    var vyT=(input.jump||keys.Space)?(inv.fins?4.1:3.3):dive?(inv.fins?-3.9:-3.1):
             (player.pos.y+player.eye<WATER_Y-.15?.55:-.25);
     player.vel.y=lerp(player.vel.y,vyT,clamp(dt*4.5,0,1));
     if(Math.random()<dt*1.6)SFX.splash();
@@ -4127,6 +4229,15 @@ function updatePlayer(dt){
     player.vel.y-=23*dt; player.vel.y=Math.max(player.vel.y,-42);
     if((input.jump||keys.Space)&&player.onGround&&!player.crouch){
       player.vel.y=8.4; player.onGround=false; G.stam=clamp(G.stam-7,0,100); }
+  }
+  if(player.inWater&&(input.jump||keys.Space)){
+    var aheadX=Math.floor(player.pos.x-Math.sin(player.yaw)*.9),
+        aheadZ=Math.floor(player.pos.z-Math.cos(player.yaw)*.9);
+    var bankY=heightAt(aheadX,aheadZ)+1;
+    if(bankY>WATER_Y-.6&&bankY<player.pos.y+2.1&&
+       !collides(player.pos.x,bankY+.05,player.pos.z)){
+      player.vel.y=Math.max(player.vel.y,4.6); /* climb out onto the shore */
+    }
   }
   var wasGround=player.onGround, fallV=player.vel.y;
   player._wasGround=wasGround;
@@ -4150,7 +4261,7 @@ function updatePlayer(dt){
   /* oxygen: drains underwater (~24 s), refills fast at the surface */
   G.underwater=player.pos.y+player.eye<WATER_Y-.05;
   if(G.underwater&&G.started&&!G.dead){
-    G.oxygen=clamp(G.oxygen-dt*4.2,0,100);
+    G.oxygen=clamp(G.oxygen-dt*4.2*(inv.diveTank?.42:1),0,100);
     if(G.oxygen<=25&&Math.random()<dt*.8)toast(L("الهوا عم يخلص! اطلع عالسطح","Air running out — surface!"),1400);
     if(G.oxygen<=0){ G.hp-=dt*6; if(G.hp<=0)die(L("غرقت تحت المي","You drowned")); }
   } else G.oxygen=clamp(G.oxygen+dt*30,0,100);
@@ -4170,12 +4281,13 @@ function updatePlayer(dt){
   if(G.food<=0){ G.hp-=dt*1.5; if(G.hp<=0)die("متت من الجوع"); }
   if(G.water<=0){ G.hp-=dt*1.9; if(G.hp<=0)die("متت من العطش"); }
   G.coldToast-=dt; G.fishCd-=dt;
-  var cold=WORLD.cold&&(tempAt(player.pos.x,player.pos.z)<.34||player.pos.y>25)&&darkness>.5&&!inv.jacket&&!inv.metalArmor;
+  var cold=WORLD.cold&&G.temp<2&&!inv.jacket&&!inv.metalArmor;
   if(cold&&G.started){ var nearFire=campfires.some(function(c){
       return c.distanceTo(player.pos)<6.5; });
     if(!nearFire){ G.hp-=dt*.55; G.stam=clamp(G.stam-dt*4,0,100);
       if(G.coldToast<=0){ G.coldToast=14;
-        toast("برد قارس! اصنع جاكيت جلد أو قرّب من نار مخيم",3200); }
+        toast(L("برد قارس (","Bitter cold (")+Math.round(G.temp)+
+          L("°) ! اصنع جاكيت جلد أو قرّب من نار","°) ! Craft a jacket or get near a fire"),3200); }
       if(G.hp<=0)die("متت من البرد"); } }
   /* camera */
   var moving=Math.hypot(player.vel.x,player.vel.z);
@@ -5086,15 +5198,19 @@ function startFishing(){
   }
   if(!found){ toast(L("قرّب من المي ووجّه نظرك إلها لتصطاد",
     "Face open water to cast"),2600); return; }
-  fishing.state="wait"; fishing.timer=1.5+Math.random()*2.8;
+  fishing.baited=inv.bait>0;
+  if(fishing.baited)inv.bait--;
+  fishing.state="wait";
+  fishing.timer=fishing.baited?.8+Math.random()*1.4:1.5+Math.random()*2.8;
   fishing.x=found.x; fishing.z=found.z;
   fishing.ox=player.pos.x; fishing.oz=player.pos.z;
   fishing.bobber.position.set(found.x,WATER_Y,found.z);
   fishing.bobber.visible=true; fishing.line.visible=true;
   G.reach=1; SFX.splashAt(fishing.bobber.position,.55);
   burst(fishing.bobber.position,0x9fd4e2,14,1.8,2.2);
-  toast(L("رميت الطعم… استنى العوامة تغطس واضغط اليد",
-          "Cast out — strike when the bobber dips"),3400);
+  toast(fishing.baited?L("رميت طُعم سمك… العضة جاية بسرعة","Baited cast — a bite is coming fast"):
+    L("رميت الطعم… استنى العوامة تغطس واضغط اليد",
+      "Cast out — strike when the bobber dips"),3400);
 }
 function endFishing(){
   fishing.state="idle";
@@ -5104,7 +5220,7 @@ function endFishing(){
 function reelFishing(){
   G.reach=1;
   if(fishing.state==="bite"){
-    var n=Math.random()<.22?2:1;
+    var n=Math.random()<(fishing.baited?.45:.22)?2:1;
     G.fishCaught+=n; G.fishCd=1.4;
     addItem("fish",n,true);
     SFX.splashAt(fishing.bobber.position,.8); SFX.pickup(); vibrate(35);
@@ -5369,8 +5485,8 @@ function applyEdit(x,y,z,t,fromNet){
   else if(t===0&&leafByBlock[key]!=null)onLeafMined(trees[leafByBlock[key]]);
   if(t===14){ campfires.push(new THREE.Vector3(x+.5,y+.7,z+.5));
     syncCampfireVisual(x,y,z,true); }
-  if(t===32||t===33||t===34)syncPropVisual(x,y,z,t,true);
-  if(t===0&&(wasType===32||wasType===33||wasType===34))
+  if(t>=32&&t<=38)syncPropVisual(x,y,z,t,true);
+  if(t===0&&wasType>=32&&wasType<=38)
     syncPropVisual(x,y,z,wasType,false);
   if(t===0&&wasType===32&&fromNet)delete chestStore[propKey(x,y,z)];
   if(t===0&&wasCampfire){ campfires=campfires.filter(function(c){
@@ -5383,7 +5499,16 @@ function hitmark(){ vibrate(16); if(!SET.damageIndicators)return;
   var h=el("hitmark"); if(!h)return;
   h.style.transition="none"; h.style.opacity=1;
   requestAnimationFrame(function(){ h.style.transition="opacity .28s"; h.style.opacity=0; }); }
+function wearTool(kind,amt){
+  if(!inv[kind])return;
+  if(G.dura[kind]==null)G.dura[kind]=100;
+  G.dura[kind]=Math.max(0,G.dura[kind]-(amt||.6));
+  if(G.dura[kind]<=0)toast(L("انكسرت ","Broken: ")+itemName(kind)+
+    L(" — صلّحها عند طاولة الصناعة أو الفرن بخردة"," — repair it at a workbench or forge with scrap"),3400);
+}
+function toolBroken(kind){ return inv[kind]&&G.dura[kind]!=null&&G.dura[kind]<=0; }
 function breakBlock(hit){
+  wearTool(inv.metalHatchet?"metalHatchet":inv.hatchet?"hatchet":"",.7);
   var def=BLOCKS[hit.type];
   applyEdit(hit.x,hit.y,hit.z,0,false);
   if(hit.type===30||hit.type===31){
@@ -5454,13 +5579,44 @@ function nearestTarget(){
 /* ================= Phase 4: bow, arrows, bleeding ================= */
 function refreshWeaponBtn(){
   var b=el("weaponBtn"); if(!b)return;
-  b.style.display=inv.bow?"":"none";
+  b.style.display=(inv.bow||inv.pistol)?"":"none";
   var l=el("weaponLbl");
-  if(l)l.textContent=weaponMode==="bow"?(L("سهم ","Arrows ")+(inv.arrow||0)):L("قوس","Bow");
+  if(l)l.textContent=weaponMode==="bow"?(L("سهم ","Arrows ")+(inv.arrow||0)):
+    weaponMode==="pistol"?(L("رصاص ","Ammo ")+(inv.ammo||0)):
+    inv.pistol?L("مسدس","Pistol"):L("قوس","Bow");
+}
+/* Phase 9: scrap pistol — hitscan, loud, draws wolves (SYS-11) */
+function shootPistol(){
+  if(toolBroken("pistol")){ toast(L("المسدس مكسور — صلّحو عند الفرن","Pistol broken — repair it at the forge"),2600); atkCd=.5; return; }
+  if(inv.ammo<=0){ toast(L("ما عندك رصاص — اصنع رصاص عند الفرن (خردة + كبريت)","No bullets — craft ammo at the forge (scrap + sulfur)"),2800); atkCd=.5; return; }
+  inv.ammo--; atkCd=.55; G.swing=1; vibrate(30); wearTool("pistol",1.1);
+  camera.getWorldDirection(_rayDir);
+  player.pitch=clamp(player.pitch+.028,-1.45,1.45); /* recoil kick */
+  if(typeof noiseBurst==="function"){ noiseBurst(.16,900,.9,"lowpass");
+    noiseBurst(.07,3200,.5,"highpass"); }
+  var muzzle=camera.position.clone().addScaledVector(_rayDir,1.1);
+  burst(muzzle,0xffc46a,16,2.4,1.2); burst(muzzle,0x9a9a9a,8,1,1.6);
+  var wallHit=raycastVoxel(70), maxD=wallHit?wallHit.dist:70, best=null;
+  for(var j=0;j<animals.length;j++){ var a=animals[j]; if(!a.alive)continue;
+    var mp=a.mesh.position, sc=a.conf.scale;
+    var t=sphereT(mp.x,mp.y+.7*sc,mp.z,.85*sc,maxD);
+    if(t>=0&&(!best||t<best.t)){
+      var hitY=camera.position.y+_rayDir.y*t;
+      best={t:t,a:a,head:hitY>mp.y+1.05*sc}; } }
+  if(best){ hitAnimal(best.a,best.head?74:46);
+    if(best.head)toast(L("إصابة راس!","Headshot!"),1400); }
+  else if(wallHit)burst(new THREE.Vector3(wallHit.x+.5,wallHit.y+.5,wallHit.z+.5),
+    BLOCKS[wallHit.type].col,10,2.6,2.6);
+  /* the shot is heard: nearby wolves come to look */
+  animals.forEach(function(a){
+    if(a.alive&&a.kind==="wolf"&&
+       a.mesh.position.distanceTo(player.pos)<42){ a.state="chase"; a.timer=6; } });
+  toolKind=""; buildTool(); refreshWeaponBtn(); refreshHotbar();
 }
 function shootArrow(){
+  if(toolBroken("bow")){ toast(L("القوس مكسور — صلّحو عند طاولة الصناعة","Bow broken — repair it at a workbench"),2600); atkCd=.5; return; }
   if(inv.arrow<=0){ toast(L("ما عندك أسهم — اصنع أسهم من جذع وحجر","No arrows — craft arrows from a log and stone"),2600); atkCd=.5; return; }
-  inv.arrow--; atkCd=.85; G.swing=1; vibrate(14);
+  inv.arrow--; atkCd=.85; G.swing=1; vibrate(14); wearTool("bow",.8);
   camera.getWorldDirection(_rayDir);
   var mesh=new THREE.Group();
   var sh=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.8,6),
@@ -5535,7 +5691,9 @@ function updateInteraction(dt){
     targetRing.position.set(rp.x,rp.y,rp.z);
   } else targetRing.visible=false;
 
-  if(input.mine&&weaponMode==="bow"&&inv.bow){
+  if(input.mine&&weaponMode==="pistol"&&inv.pistol){
+    if(atkCd<=0)shootPistol();
+  } else if(input.mine&&weaponMode==="bow"&&inv.bow){
     if(atkCd<=0)shootArrow();
   } else if(input.mine&&target){
     miningNow=true;
@@ -5544,7 +5702,9 @@ function updateInteraction(dt){
       var key=target.hit.x+","+target.hit.y+","+target.hit.z;
       if(mineState.key!==key)mineState={key:key,prog:0};
       var hard=BLOCKS[target.hit.type].hard;
-      mineState.prog+=dt/hard*(inv.metalHatchet?2.3:inv.hatchet?1.55:1); /* tool tiers */
+      var mineRate=inv.metalHatchet&&!toolBroken("metalHatchet")?2.3:
+        inv.hatchet&&!toolBroken("hatchet")?1.55:1;
+      mineState.prog+=dt/hard*mineRate; /* tool tiers + durability */
       if(Math.random()<dt*9){ burst(new THREE.Vector3(target.hit.x+.5,target.hit.y+.5,target.hit.z+.5),
         BLOCKS[target.hit.type].col,3,2,2);
         var mt=target.hit.type;
@@ -5559,7 +5719,12 @@ function updateInteraction(dt){
         else toast("هاد أساس الجزيرة، ما بينكسر"); mineState={key:"",prog:0}; }
     } else if(atkCd<=0){
       atkCd=.42;
-      var dmg=inv.metalSpear?38:inv.spear?27:(inv.metalHatchet?26:inv.hatchet?19:14);
+      var dmg=inv.metalSpear&&!toolBroken("metalSpear")?38:
+        inv.spear&&!toolBroken("spear")?27:
+        (inv.metalHatchet&&!toolBroken("metalHatchet")?26:
+         inv.hatchet&&!toolBroken("hatchet")?19:14);
+      wearTool(inv.metalSpear?"metalSpear":inv.spear?"spear":
+        inv.metalHatchet?"metalHatchet":inv.hatchet?"hatchet":"",.5);
       if(target.kind==="animal")hitAnimal(target.a,dmg);
       else if(target.kind==="item"){ var it=target.it; it.hp-=14; hitmark();
         if(it.kind==="barrel")SFX.metal(); else if(it.kind==="crate")SFX.chop(); else SFX.dig();
@@ -5586,7 +5751,7 @@ function updateInteraction(dt){
         inv[item]--; refreshHotbar();
         SFX.place(item==="plank"||item==="log"||item==="campfire"||item==="wall"||
                   item==="door"||item==="stairs"?"wood":item==="glass"?"glass":"stone");
-      } else toast("ما في محل فاضي هون للبناء",1400);
+      } else toast(G.placeFail||"ما في محل فاضي هون للبناء",2200);
     }
   }
 }
@@ -5625,11 +5790,28 @@ function cellsValid(cells){
 }
 function placeStructure(item,bx,by,bz){
   var cells=structureCells(item,bx,by,bz);
-  if(!cellsValid(cells))return false;
+  G.placeFail="";
+  if(!cellsValid(cells)){ G.placeFail=L("ما في محل فاضي هون للبناء","No free space to build here"); return false; }
+  if(item==="wall"||item==="roof"){ /* stability: a piece needs support */
+    var own={}; cells.forEach(function(c){ own[c[0]+","+c[1]+","+c[2]]=1; });
+    var supported=cells.some(function(c){
+      if(getBlock(c[0],c[1]-1,c[2])&&!own[c[0]+","+(c[1]-1)+","+c[2]])return true;
+      return [[1,0],[-1,0],[0,1],[0,-1]].some(function(d){
+        return getBlock(c[0]+d[0],c[1],c[2]+d[1])&&
+               !own[(c[0]+d[0])+","+c[1]+","+(c[2]+d[1])]; });
+    });
+    if(!supported){ G.placeFail=L("ما بيوقف بالهوا — بدو أساس أو جدار تحتو أو جنبو",
+      "It would float — it needs support below or beside it"); return false; }
+  }
   cells.forEach(function(c){ applyEdit(c[0],c[1],c[2],c[3],false); });
   G.placed+=cells.length;
   if(item==="chest")G.chestsPlaced++;
   if(item==="bed")G.bedsPlaced++;
+  if(item==="workbench"){ G.benchesPlaced++;
+    toast(L("طاولة الصناعة جاهزة — اصنع جنبها العدة المتقدمة","Workbench ready — craft advanced gear beside it"),3200); }
+  if(item==="forge"){ G.forgesPlaced++;
+    toast(L("فرن الصهر اشتغل — العدة المعدنية بتنصنع جنبو","Forge lit — metal gear is crafted beside it"),3200); }
+  if(item==="trap")G.trapsArmed[propKey(bx,by,bz)]=1;
   return true;
 }
 /* Building preview boxes removed at the player's request: placement is
@@ -5646,6 +5828,45 @@ function interact(){
   G.reach=1;
   if(G.swing<=0)G.swing=.7;
   var target=nearestTarget();
+  /* Phase 6: crouch + hand demolishes your own piece, refunding its drop */
+  if(player.crouch&&target&&target.kind==="block"&&
+     [5,9,11,23,24,30,31,32,33,34,35,36,37,38].indexOf(target.hit.type)>=0){
+    breakBlock(target.hit); SFX.woodbreak(); vibrate(20);
+    toast(L("هدّيت القطعة ورجعتلك مواردها","Demolished — materials refunded"),2200);
+    saveGame(); return;
+  }
+  /* Phase 5: workbench / forge — repair worn gear with scrap */
+  if(target&&target.kind==="block"&&(target.hit.type===35||target.hit.type===36)){
+    var worn=Object.keys(G.dura).filter(function(k){return inv[k]&&G.dura[k]<100;});
+    if(worn.length&&inv.scrap>=2){ inv.scrap-=2;
+      worn.forEach(function(k){ G.dura[k]=100; });
+      SFX.craft(); vibrate(24); refreshHotbar();
+      toast(L("صلّحت عدّتك بخردتين — رجعت جديدة","Gear repaired for 2 scrap — good as new"),3000);
+    } else if(worn.length){
+      toast(L("عدّتك تعبانة — بدك خردتين للتصليح هون","Your gear is worn — repair here costs 2 scrap"),2800);
+    } else {
+      toast(target.hit.type===35?
+        L("طاولة الصناعة: اصنع جنبها القوس والصندوق والفرشة وعدة الغوص (زر المطرقة). انحني + يد لهدمها",
+          "Workbench: craft bow, chest, bed and dive gear beside it. Crouch + hand demolishes"):
+        L("فرن الصهر: اصنع جنبو العدة المعدنية والمسدس والرصاص (زر المطرقة). انحني + يد لهدمو",
+          "Forge: craft metal gear, pistol and ammo beside it. Crouch + hand demolishes"),3600);
+    }
+    return;
+  }
+  /* Phase 6: trap arm / status */
+  if(target&&target.kind==="block"&&target.hit.type===37){
+    var tk=propKey(target.hit.x,target.hit.y,target.hit.z);
+    if(!G.trapsArmed[tk]){ G.trapsArmed[tk]=1; SFX.click(); vibrate(16);
+      toast(L("نصبت الفخ من جديد — بيصطاد لحالو","Trap re-armed — it hunts on its own"),2600); }
+    else toast(L("الفخ منصوب وعم يستنى فريسة… انحني + يد لتشيلو",
+      "Trap is armed and waiting… crouch + hand to pick it up"),2800);
+    return;
+  }
+  if(target&&target.kind==="block"&&target.hit.type===38){
+    toast(L("لوحة إشارة من صنعك — علامة على طريقك. انحني + يد لتشيلها",
+      "Your signpost — a mark on your path. Crouch + hand removes it"),3000);
+    return;
+  }
   /* Phase 3: storage chest */
   if(target&&target.kind==="block"&&target.hit.type===32){
     openChest(target.hit.x,target.hit.y,target.hit.z); return;
@@ -5702,6 +5923,11 @@ function interact(){
   }
   /* drink / fish: crouch + hand always drinks; otherwise the spear casts */
   if(nearWater()&&!player.inWater){
+    if(inv.waterskin&&G.skinFill<60&&G.water>=55){
+      G.skinFill=100; SFX.splash(); vibrate(14);
+      toast(L("عبّيت قربة المي — اشرب منها بزر كُل وقت العطش","Waterskin filled — drink from it with Eat when thirsty"),3000);
+      return;
+    }
     if(player.crouch||G.water<45||!inv.spear){
       if(G.water<88){ G.water=clamp(G.water+52,0,100); SFX.splash();
         toast(L("شربت مي — العطش راح","You drink — thirst fades")); return; }
@@ -5717,7 +5943,12 @@ function interact(){
 function eat(){
   if(G.dead||!G.started)return;
   G.reach=1;
-  if((G.hp<55||G.bleed>0)&&inv.bandage>0){ inv.bandage--; G.hp=clamp(G.hp+38,0,100);
+  if(G.water<52&&inv.waterskin&&G.skinFill>0){
+    var sip=Math.min(G.skinFill,55); G.skinFill-=sip;
+    G.water=clamp(G.water+sip,0,100);
+    toast(L("شربت من القربة — ضل فيها ","Drank from the waterskin — ")+Math.round(G.skinFill)+"%");
+  }
+  else if((G.hp<55||G.bleed>0)&&inv.bandage>0){ inv.bandage--; G.hp=clamp(G.hp+38,0,100);
     var wasBleeding=G.bleed>0; G.bleed=0;
     toast(wasBleeding?L("ضمّدت الجرح ووقّف النزيف +38 صحة","Bandaged — bleeding stopped, +38 health"):"استعملت ضمادة +38 صحة"); }
   else if(inv.cookedMeat>0){ inv.cookedMeat--;
@@ -5751,27 +5982,44 @@ var RECIPES=[
  {out:"campfire",n:1,cost:{log:3,stone:2},desc:"نور ودفا وطبخ، بيخوّف الذئاب",descEn:"Light, warmth and cooking; scares wolves"},
  {out:"hatchet",n:1,cost:{stone:3,log:2,scrap:2},once:true,desc:"فأس حجرية: كسر أسرع وضرب أقوى",descEn:"Stone hatchet: faster mining, harder hits"},
  {out:"spear",n:1,cost:{log:2,stone:2},once:true,desc:"رمح: ضرب بعيد وقوي + صيد سمك",descEn:"Spear: long reach + fishing"},
- {out:"bow",n:1,cost:{log:3,hide:2},once:true,desc:"قوس صيد: اضرب من بعيد — بدّل السلاح بزر القوس، واطلق بزر الضرب",descEn:"Hunting bow: strike from afar — swap with the bow button, loose with attack"},
+ {out:"bow",n:1,cost:{log:3,hide:2},once:true,station:"bench",desc:"قوس صيد: اضرب من بعيد — بدّل السلاح بزر القوس، واطلق بزر الضرب",descEn:"Hunting bow: strike from afar — swap with the bow button, loose with attack"},
  {out:"arrow",n:6,cost:{log:1,stone:1},desc:"6 أسهم حجرية للقوس — إصابة الراس ضرر مضاعف تقريباً",descEn:"6 stone arrows — headshots hit almost double"},
- {out:"jacket",n:1,cost:{hide:4,berries:2},once:true,desc:"جاكيت جلد: درع ضد العضّ والبرد",descEn:"Leather jacket: armour against bites and cold"},
- {out:"chest",n:1,cost:{plank:6,scrap:2},desc:"خزّن مواردك بأمان — افتحو بزر اليد",descEn:"Store resources safely — open with the hand button"},
- {out:"bed",n:1,cost:{plank:4,hide:3},desc:"نقطة صحيانك بقاعدتك + نوم بيعدّي الليل",descEn:"Your respawn point at base + sleep through the night"},
+ {out:"jacket",n:1,cost:{hide:4,berries:2},once:true,station:"bench",desc:"جاكيت جلد: درع ضد العضّ والبرد",descEn:"Leather jacket: armour against bites and cold"},
+ {out:"chest",n:1,cost:{plank:6,scrap:2},station:"bench",desc:"خزّن مواردك بأمان — افتحو بزر اليد",descEn:"Store resources safely — open with the hand button"},
+ {out:"bed",n:1,cost:{plank:4,hide:3},station:"bench",desc:"نقطة صحيانك بقاعدتك + نوم بيعدّي الليل",descEn:"Your respawn point at base + sleep through the night"},
  {out:"torch",n:2,cost:{log:1,sulfur:1},desc:"نور ليلي لقاعدتك وطريقك",descEn:"Night light for your base and path"},
- {out:"metalHatchet",n:1,cost:{metal:3,log:2,scrap:4},once:true,desc:"كسر أسرع بكتير من الحجرية",descEn:"Far faster mining than stone"},
- {out:"metalSpear",n:1,cost:{metal:2,log:3,scrap:3},once:true,desc:"ضرب أقوى ومدى أطول",descEn:"Harder hits, longer reach"},
- {out:"metalArmor",n:1,cost:{metal:6,hide:4,scrap:4},once:true,desc:"درع كامل: ضرر أقل وبرد ما بيأثر",descEn:"Full armour: less damage, cold-proof"},
+ {out:"metalHatchet",n:1,cost:{metal:3,log:2,scrap:4},once:true,station:"forge",desc:"كسر أسرع بكتير من الحجرية",descEn:"Far faster mining than stone"},
+ {out:"metalSpear",n:1,cost:{metal:2,log:3,scrap:3},once:true,station:"forge",desc:"ضرب أقوى ومدى أطول",descEn:"Harder hits, longer reach"},
+ {out:"metalArmor",n:1,cost:{metal:6,hide:4,scrap:4},once:true,station:"forge",desc:"درع كامل: ضرر أقل وبرد ما بيأثر",descEn:"Full armour: less damage, cold-proof"},
  {out:"bandage",n:1,cost:{berries:3},desc:"بتعالجك وقت الخطر (زر كُل)",descEn:"Heals you in danger (Eat button)"},
  {out:"metal",n:1,cost:{scrap:3},desc:"معدن صدئ للبناء القوي",descEn:"Rusty metal for strong building"},
- {out:"metal",n:2,cost:{sulfur:2,scrap:2},desc:"صهر كبريت وخردة — صفقة رابحة",descEn:"Smelt sulfur and scrap — a good deal"}
+ {out:"metal",n:2,cost:{sulfur:2,scrap:2},station:"forge",desc:"صهر كبريت وخردة — صفقة رابحة",descEn:"Smelt sulfur and scrap — a good deal"},
+ {out:"workbench",n:1,cost:{plank:6,log:2},desc:"محطة الصناعة المتقدمة — حطها بقاعدتك واصنع جنبها",descEn:"Advanced crafting station — place it at base, craft beside it"},
+ {out:"forge",n:1,cost:{stone:8,scrap:4,sulfur:2},station:"bench",desc:"فرن صهر للعدة المعدنية والمسدس",descEn:"Smelting forge for metal gear and the pistol"},
+ {out:"trap",n:1,cost:{plank:3,scrap:2},station:"bench",desc:"فخ صيد: حطو وبيصطاد أرانب ودجاج لحالو",descEn:"Hunting trap: place it and it catches rabbits and chickens"},
+ {out:"signpost",n:1,cost:{plank:2,log:1},desc:"علّم طريقك وقاعدتك بلوحة إشارة",descEn:"Mark your path and base with a signpost"},
+ {out:"waterskin",n:1,cost:{hide:2},once:true,desc:"قربة مي: عبّيها عند المي واشرب منها بزر كُل",descEn:"Waterskin: fill it at water, drink with the Eat button"},
+ {out:"bait",n:3,cost:{berries:2,meat:1},desc:"طُعم سمك: العضة أسرع وفرصة سمكتين أكبر",descEn:"Fish bait: faster bites, better double-catch chance"},
+ {out:"backpack",n:1,cost:{hide:6,berries:2},once:true,station:"bench",desc:"شنطة كبيرة: بتحمل ضعف الوزن",descEn:"Large backpack: carry twice the weight"},
+ {out:"diveTank",n:1,cost:{metal:4,scrap:4},once:true,station:"forge",desc:"أسطوانة هوا: غوص أطول بكتير",descEn:"Air tank: far longer dives"},
+ {out:"diveLight",n:1,cost:{metal:2,glass:2,scrap:2},once:true,station:"bench",desc:"كشاف غوص بينوّر تحت المي",descEn:"Dive light that shines underwater"},
+ {out:"fins",n:1,cost:{hide:3,berries:1},once:true,station:"bench",desc:"زعانف: سباحة أسرع",descEn:"Fins: faster swimming"},
+ {out:"pistol",n:1,cost:{metal:3,scrap:6,sulfur:2},once:true,station:"forge",desc:"مسدس خردة: ضرب ناري بعيد — صوتو بيجذب الذئاب",descEn:"Scrap pistol: long-range fire — the noise draws wolves"},
+ {out:"ammo",n:6,cost:{scrap:2,sulfur:1},station:"forge",desc:"6 رصاصات للمسدس",descEn:"6 bullets for the pistol"}
 ];
 var ITEM_GLYPH={hatchet:"ف",spear:"ر",jacket:"ج",hide:"جلد",bandage:"+",
   metalHatchet:"ف",metalSpear:"ر",metalArmor:"درع",bow:"قوس",arrow:"سهم",
-  scrap:"خ",sulfur:"ك",berries:"ت",meat:"ل",fish:"س",cookedMeat:"ل",cookedFish:"س"};
+  scrap:"خ",sulfur:"ك",berries:"ت",meat:"ل",fish:"س",cookedMeat:"ل",cookedFish:"س",
+  waterskin:"قربة",bait:"طُعم",backpack:"شنطة",diveTank:"هوا",diveLight:"كشاف",
+  fins:"زعنفة",pistol:"مسدس",ammo:"رصاص"};
 var ITEM_CAT={log:"res",stone:"res",sand:"res",scrap:"res",sulfur:"res",hide:"res",metal:"res",
   dirt:"build",plank:"build",foundation:"build",wall:"build",roof:"build",door:"build",
   stairs:"build",glass:"build",campfire:"build",chest:"build",bed:"build",torch:"build",
   hatchet:"tool",spear:"tool",jacket:"tool",
   metalHatchet:"tool",metalSpear:"tool",metalArmor:"tool",bow:"tool",arrow:"tool",
+  workbench:"build",forge:"build",trap:"build",signpost:"build",
+  waterskin:"tool",backpack:"tool",diveTank:"tool",diveLight:"tool",fins:"tool",
+  pistol:"tool",ammo:"tool",bait:"food",
   berries:"food",meat:"food",fish:"food",cookedMeat:"food",cookedFish:"food",bandage:"food"};
 function catName(c){ return {res:L("موارد","Resources"),build:L("بناء","Building"),
   tool:L("عدة","Gear"),food:L("أكل وعلاج","Food & aid")}[c]||c; }
@@ -5784,13 +6032,27 @@ function itemThumb(canvas,item){
     metalArmor:["#4a4238","#b08a4e"],bow:["#4a3421","#8a6238"],arrow:["#5a4632","#c9b48a"],
     scrap:["#6a6f72","#9aa2a6"],sulfur:["#c9a227","#e3cd6a"],berries:["#5a2a4a","#a03a6a"],
     meat:["#8a3a2e","#c46a5a"],fish:["#2e6a8a","#63b8dd"],
-    cookedMeat:["#6a3423","#a85a38"],cookedFish:["#7a5a34","#c49a5a"]}[item]||["#555","#888"];
+    cookedMeat:["#6a3423","#a85a38"],cookedFish:["#7a5a34","#c49a5a"],
+    waterskin:["#5a4632","#7fc4d4"],bait:["#6a3a4a","#c46a8a"],
+    backpack:["#4a5a3a","#7a8a5a"],diveTank:["#3a5a6a","#a8d4e2"],
+    diveLight:["#4a4238","#f2d13c"],fins:["#2e5a6a","#63b8dd"],
+    pistol:["#33383c","#9aa2a6"],ammo:["#6a5a2a","#e3cd6a"]}[item]||["#555","#888"];
   var gr=g.createLinearGradient(0,0,0,w); gr.addColorStop(0,cols[1]); gr.addColorStop(1,cols[0]);
   g.fillStyle=gr; g.fillRect(0,0,w,w);
   g.fillStyle="rgba(255,255,255,.92)"; g.font="bold "+Math.round(w*.42)+"px Tahoma, Arial";
   g.textAlign="center"; g.textBaseline="middle";
   g.fillText(ITEM_GLYPH[item]||"+",w/2,w/2+1);
 }
+var ITEM_WEIGHT={log:2,stone:2,sand:1,dirt:1,plank:1,metal:2,scrap:1,sulfur:1,
+  hide:1,glass:1,foundation:6,wall:4,roof:5,door:3,stairs:3,campfire:3,chest:5,
+  bed:5,torch:1,workbench:6,forge:8,trap:2,signpost:2,berries:.2,meat:1,fish:1,
+  cookedMeat:1,cookedFish:1,bandage:.3,arrow:.1,ammo:.1,bait:.2};
+var ITEM_RARITY={metalHatchet:2,metalSpear:2,metalArmor:3,bow:2,pistol:3,
+  diveTank:3,diveLight:2,fins:2,backpack:2,forge:2,workbench:1,metal:1,scrap:1};
+function carryWeight(){ var w=0;
+  Object.keys(inv).forEach(function(k){ w+=(inv[k]||0)*(ITEM_WEIGHT[k]||.5); });
+  return Math.round(w*10)/10; }
+function carryCap(){ return inv.backpack?130:65; }
 function renderInventory(){
   var grid=el("invGrid"); if(!grid)return;
   var order={res:0,build:1,tool:2,food:3};
@@ -5802,6 +6064,8 @@ function renderInventory(){
     L("شنطتك فاضية — اكسر واجمع","Backpack empty — mine and gather")+"</div>"; }
   owned.forEach(function(k){
     var card=document.createElement("div"); card.className="invCard";
+    var rar=ITEM_RARITY[k]||0;
+    if(rar)card.style.borderColor=["","#8a9a6a","#5fc4e8","#f0b429"][rar];
     var c=document.createElement("canvas"); c.width=c.height=88; itemThumb(c,k);
     var q=document.createElement("span"); q.className="qty"; q.textContent="×"+inv[k];
     var b=document.createElement("b"); b.textContent=itemName(k);
@@ -5814,7 +6078,20 @@ function renderInventory(){
   if(inv.metalSpear)eq.push(itemName("metalSpear")); else if(inv.spear)eq.push(itemName("spear"));
   if(inv.bow)eq.push(itemName("bow")+" ×"+(inv.arrow||0)+" "+itemName("arrow"));
   if(inv.metalArmor)eq.push(itemName("metalArmor")); else if(inv.jacket)eq.push(itemName("jacket"));
-  el("equipLine").textContent=eq.length?L("مجهّز: ","Equipped: ")+eq.join(" · "):"";
+  if(inv.pistol)eq.push(itemName("pistol")+" ×"+(inv.ammo||0)+" "+itemName("ammo"));
+  if(inv.backpack)eq.push(itemName("backpack"));
+  if(inv.diveTank)eq.push(itemName("diveTank"));
+  if(inv.diveLight)eq.push(itemName("diveLight"));
+  if(inv.fins)eq.push(itemName("fins"));
+  if(inv.waterskin)eq.push(itemName("waterskin")+" "+Math.round(G.skinFill)+"%");
+  var duraTxt=Object.keys(G.dura).filter(function(k){return inv[k]&&G.dura[k]<100;})
+    .map(function(k){return itemName(k)+" "+Math.round(G.dura[k])+"%";}).join(" · ");
+  el("equipLine").textContent=(eq.length?L("مجهّز: ","Equipped: ")+eq.join(" · "):"")+
+    (duraTxt?L(" — متانة: "," — durability: ")+duraTxt:"");
+  var wl=el("weightLine");
+  if(wl){ var cw=carryWeight(),cap=carryCap();
+    wl.textContent=L("الوزن ","Weight ")+cw+"/"+cap+(cw>cap?L(" — محمّل زيادة، بتمشي أبطأ!"," — overloaded, you move slower!"):"");
+    wl.style.color=cw>cap?"#ff8a5c":""; wl.style.fontWeight="800"; }
 }
 function costText(cost){ return Object.keys(cost).map(function(k){
   return itemName(k)+" "+cost[k]+" ("+L("عندك ","you have ")+(inv[k]||0)+")"; }).join(" + "); }
@@ -5834,8 +6111,9 @@ function renderRecipes(){ var box=el("recipes"); box.innerHTML="";
   });
   RECIPES.forEach(function(r){
     if(craftCat!=="all"&&recipeCat(r)!==craftCat)return;
+    var stationOk=!r.station||nearProp(r.station==="bench"?35:36,4.2);
     var ok=Object.keys(r.cost).every(function(k){return (inv[k]||0)>=r.cost[k];})&&
-           !(r.once&&inv[r.out]>0);
+           !(r.once&&inv[r.out]>0)&&stationOk;
     var b=document.createElement("button"); b.className="recipe"; b.disabled=!ok;
     var c=document.createElement("canvas"); c.width=c.height=84;
     itemThumb(c,r.out);
@@ -5845,7 +6123,9 @@ function renderRecipes(){ var box=el("recipes"); box.innerHTML="";
       (r.once&&inv[r.out]>0?L(" (عندك ياها)"," (owned)"):"")+"</b><span>"+
       (SET.language==="en"?(r.descEn||r.desc):r.desc)+"</span>";
     b.appendChild(mid);
-    var cost=document.createElement("span"); cost.className="cost"; cost.textContent=costText(r.cost);
+    var cost=document.createElement("span"); cost.className="cost";
+    cost.textContent=costText(r.cost)+(r.station?
+      (stationOk?L(" · جنب "," · at "):L(" · بدك تكون جنب "," · needs "))+itemName(r.station==="bench"?"workbench":"forge"):"");
     b.appendChild(cost);
     b.addEventListener("click",function(){
       if(crafting)return; crafting=true;
@@ -5869,10 +6149,13 @@ function renderRecipes(){ var box=el("recipes"); box.innerHTML="";
 }
 function drawMap(){
   var cv=el("mapCanvas"); if(!cv)return;
+  var mk=el("mapMarker"); if(mk)mk.textContent=L("حط علامة عندي","Mark my spot");
   var g=cv.getContext("2d"), S=cv.width, sc=S/(HALF*2);
   g.fillStyle="#14506e"; g.fillRect(0,0,S,S);
   for(var x=-HALF;x<HALF;x+=2)for(var z=-HALF;z<HALF;z+=2){
     var h=heightAt(x,z), px=(x+HALF)*sc, py=(z+HALF)*sc, w=sc*2+1;
+    var cellKey=Math.floor((x+HALF)/16)+","+Math.floor((z+HALF)/16);
+    if(!G.chartCells[cellKey]){ g.fillStyle="#c9b183"; g.fillRect(px,py,w,w); continue; }
     if(h+1<=WATER_Y) g.fillStyle=h<2?"#0e4462":"#1a6a8c";
     else if(h<=7) g.fillStyle="#c9b183";
     else if(h>=26) g.fillStyle="#e8eef2";
@@ -5886,6 +6169,8 @@ function drawMap(){
     g.beginPath(); g.moveTo(0,S*i/4); g.lineTo(S,S*i/4); g.stroke(); }
   g.font="bold 17px Tahoma, Arial"; g.textAlign="center";
   COMPASS_MARKS.forEach(function(m){
+    var disc=DISCOVERIES.filter(function(d){return d.name===m.name;})[0];
+    if(disc&&!G.discovered[disc.id]&&disc.id!=="beach")return;
     var px=(m.x+HALF)*sc, py=(m.z+HALF)*sc;
     g.fillStyle=m.col; g.strokeStyle="rgba(0,0,0,.7)"; g.lineWidth=2;
     g.beginPath(); g.arc(px,py,7,0,7); g.fill(); g.stroke();
@@ -5909,9 +6194,16 @@ function drawMap(){
   g.closePath(); g.fill(); g.stroke(); g.restore();
   g.fillStyle="#f0d49a"; g.font="bold 20px Tahoma, Arial";
   g.fillText("N",S/2,26);
+  if(G.discovered.wreck){
+    var wx=(-72+HALF)*sc, wy=(64+HALF)*sc;
+    g.fillStyle="#63d8c8"; g.strokeStyle="rgba(0,0,0,.7)"; g.lineWidth=2;
+    g.beginPath(); g.arc(wx,wy,7,0,7); g.fill(); g.stroke();
+    g.fillStyle="#fff"; g.shadowColor="#000"; g.shadowBlur=4;
+    g.fillText(localName("حطام السفينة"),wx,wy-13); g.shadowBlur=0;
+  }
   el("mapLegend").textContent=L(
-    "السهم الذهبي هو انت. الشمال لفوق. النقاط: المدينة، المصنع، القاعدة، الشط، البحيرة، الشعاب.",
-    "The gold arrow is you. North is up. Markers: town, factory, base, beach, lake, reef.");
+    "السهم الذهبي هو انت. الشمال لفوق. الرقّ البيج مناطق لسا ما استكشفتها — امشِ فيها لتنرسم، والأماكن بتظهر بس تكتشفها.",
+    "The gold arrow is you. North is up. Parchment is unexplored — walk it to ink it in; places appear once discovered.");
 }
 function openMap(){ drawMap(); el("mapScreen").classList.remove("hidden"); G.paused=true;
   if(document.exitPointerLock)document.exitPointerLock(); }
@@ -5920,7 +6212,8 @@ function openCraft(){ renderRecipes(); el("craftScreen").classList.remove("hidde
 function closeCraft(){ el("craftScreen").classList.add("hidden"); G.paused=false; }
 /* ================= Phase 3: storage chest UI ================= */
 var currentChest=null;
-var CHEST_GEAR={hatchet:1,spear:1,jacket:1,metalHatchet:1,metalSpear:1,metalArmor:1,bow:1};
+var CHEST_GEAR={hatchet:1,spear:1,jacket:1,metalHatchet:1,metalSpear:1,metalArmor:1,bow:1,
+  pistol:1,backpack:1,diveTank:1,diveLight:1,fins:1,waterskin:1};
 function chestItems(source){
   return Object.keys(ITEM_NAME).filter(function(k){
     return (source[k]||0)>0&&!CHEST_GEAR[k]; });
@@ -5977,6 +6270,163 @@ function closeChest(){
   saveGame();
 }
 
+
+/* ================= Phases 5-9: stations, survival depth, ocean, chart =================
+   SYS-01 temperature + waterskin · SYS-03 workbench/forge tiers ·
+   SYS-04 demolish + stability · SYS-05 traps, bait, spoilage ·
+   SYS-07 ray + deep giant · SYS-08 wreck + dive gear ·
+   SYS-12 backpack/equipment · SYS-13 weight, rarity, durability ·
+   SYS-14 expedition chart + marker · SYS-15 autosave ember dot */
+function nearProp(type,r){
+  var found=false;
+  Object.keys(propVis).forEach(function(k){
+    if(found)return;
+    var g=propVis[k];
+    if(g.userData.type!==type)return;
+    if(Math.hypot(g.position.x-player.pos.x,g.position.z-player.pos.z)<r&&
+       Math.abs(g.position.y-player.pos.y)<3.2)found=true;
+  });
+  return found;
+}
+var DISCOVERIES=[
+  {id:"beach",name:"الشط",x:SPAWN.x,z:SPAWN.z},
+  {id:"town",name:"المدينة",x:TOWN.x,z:TOWN.z},
+  {id:"factory",name:"المصنع",x:FACTORY.x,z:FACTORY.z},
+  {id:"base",name:"القاعدة",x:BASE.x,z:BASE.z},
+  {id:"lake",name:"البحيرة",x:36,z:60},
+  {id:"wreck",name:"حطام السفينة",x:-72,z:64,deep:true}
+];
+var sysTimer=0, autosaveT=55, diveLightObj=null, rayObj=null, giantObj=null;
+function makeRay(){
+  var grp=new THREE.Group();
+  var mat=new THREE.MeshStandardMaterial({color:0x4a6a72,roughness:.55,metalness:.1});
+  var body=new THREE.Mesh(new THREE.SphereGeometry(1,14,9),mat);
+  body.scale.set(1.9,.22,1.25); grp.add(body);
+  var tail=new THREE.Mesh(new THREE.CylinderGeometry(.02,.008,2.4,5),mat);
+  tail.rotation.x=Math.PI/2-.25; tail.position.set(0,.1,-2.1); grp.add(tail);
+  scene.add(grp); return grp;
+}
+function makeGiant(){
+  var grp=new THREE.Group();
+  var mat=new THREE.MeshStandardMaterial({color:0x24333c,roughness:.7});
+  var body=new THREE.Mesh(new THREE.SphereGeometry(1,16,11),mat);
+  body.scale.set(2.6,2.2,7.5); grp.add(body);
+  var fin=new THREE.Mesh(new THREE.ConeGeometry(1.5,3.4,4),mat);
+  fin.scale.set(.18,1,1); fin.position.set(0,2.4,-1.5); grp.add(fin);
+  var tailF=new THREE.Mesh(new THREE.ConeGeometry(2.2,3.6,4),mat);
+  tailF.scale.set(1,.16,1); tailF.rotation.x=-Math.PI/2;
+  tailF.position.set(0,0,-8.6); grp.add(tailF);
+  scene.add(grp); return grp;
+}
+function updateSystems(dt){
+  if(!G.started||G.dead)return;
+  /* ray + deep giant live on marine time, cheap transforms only */
+  if(marine.ready&&marine.spots.length){
+    if(!rayObj)rayObj=makeRay();
+    var spot=marine.spots[0], rt=marine.time*.14;
+    var rx=spot.x+Math.cos(rt)*13, rz=spot.z+Math.sin(rt)*13;
+    rayObj.position.set(rx,Math.max(seabedY(rx,rz)+1.1,WATER_Y-2.6)+
+      Math.sin(marine.time*.8)*.3,rz);
+    rayObj.rotation.y=-rt;
+    rayObj.rotation.z=Math.sin(marine.time*2.2)*.16; /* wing flap roll */
+    if(!giantObj)giantObj=makeGiant();
+    var gt=marine.time*.016;
+    var gx=Math.cos(gt)*86, gz=Math.sin(gt)*86;
+    giantObj.position.set(gx,Math.max(1.6,seabedY(gx,gz)+2.2),gz);
+    giantObj.rotation.y=-gt+Math.PI/2;
+    giantObj.rotation.z=Math.sin(marine.time*.5)*.05;
+  }
+  /* dive light follows the camera underwater */
+  if(inv.diveLight){
+    if(!diveLightObj){ diveLightObj=new THREE.PointLight(0xbfe6f2,0,17,1.6);
+      camera.add(diveLightObj); diveLightObj.position.set(0,.1,-.4); }
+    diveLightObj.intensity=G.underwater?2.4:0;
+  } else if(diveLightObj)diveLightObj.intensity=0;
+
+  sysTimer-=dt;
+  if(sysTimer>0)return;
+  sysTimer=.5; /* 2 Hz systems tick (book budget) */
+  /* temperature: biome, altitude, night, weather, water, fire, clothing */
+  var t=-6+tempAt(player.pos.x,player.pos.z)*40;
+  t-=Math.max(0,player.pos.y-14)*.55;
+  t-=darkness*9;
+  if(weather.state==="rain")t-=4; else if(weather.state==="storm")t-=7;
+  else if(weather.state==="fog")t-=2;
+  if(player.inWater)t-=7;
+  var nearFire=campfires.some(function(c){return c.distanceTo(player.pos)<6.5;})||
+               nearProp(36,5);
+  if(nearFire)t+=15;
+  if(inv.jacket)t+=7; if(inv.metalArmor)t+=10;
+  G.temp=lerp(G.temp,t,.25);
+  G.overloaded=carryWeight()>carryCap();
+  /* spoilage: raw meat/fish in the pack spoils; chests keep it safe */
+  if(WORLD.needs&&(inv.meat>0||inv.fish>0)){
+    G.spoilT-=.5;
+    if(G.spoilT<=0){ G.spoilT=300;
+      if(inv.meat>0){ inv.meat--;
+        toast(L("فسدت قطعة لحم نيّ — اطبخ أو خزّن بالصندوق","A piece of raw meat spoiled — cook it or store it in a chest"),3400); }
+      else if(inv.fish>0){ inv.fish--;
+        toast(L("فسدت سمكة نيّة — اطبخ أو خزّن بالصندوق","A raw fish spoiled — cook it or store it in a chest"),3400); }
+      refreshHotbar();
+    }
+  }
+  /* traps catch small game on their own */
+  Object.keys(G.trapsArmed).forEach(function(k){
+    if(!G.trapsArmed[k])return;
+    var parts=k.split(","), tx=+parts[0]+.5, ty=+parts[1], tz=+parts[2]+.5;
+    if(getBlock(+parts[0],ty,+parts[2])!==37){ delete G.trapsArmed[k]; return; }
+    if(Math.random()>.012)return; /* ~ once per 40 s per trap */
+    var prey=null;
+    animals.forEach(function(a){
+      if(prey||!a.alive)return;
+      if((a.kind==="rabbit"||a.kind==="chicken"||a.kind==="deer")&&
+         Math.hypot(a.mesh.position.x-tx,a.mesh.position.z-tz)<16)prey=a;
+    });
+    if(prey){ G.trapsArmed[k]=0; G.trapsCaught++;
+      prey.alive=false; scene.remove(prey.mesh);
+      addItem("meat",prey.kind==="deer"?2:1,true);
+      if(prey.kind!=="chicken")addItem("hide",1,true);
+      burst(new THREE.Vector3(tx,ty+.5,tz),0xc46a5a,18,3,3);
+      toast(L("فخك صاد ","Your trap caught a ")+localName(SPECIES[prey.kind].name)+
+        L("! روح انصبو من جديد بزر اليد","! Re-arm it with the hand button"),3800);
+      SFX.pickup(); refreshHotbar();
+    }
+  });
+  /* discovery + expedition chart inking */
+  DISCOVERIES.forEach(function(d){
+    if(G.discovered[d.id])return;
+    var dist=Math.hypot(player.pos.x-d.x,player.pos.z-d.z);
+    if(dist<(d.deep?20:26)&&(!d.deep||G.underwater||player.inWater)){
+      G.discovered[d.id]=1;
+      SFX.quest(); vibrate(30);
+      toast(L("اكتشفت: ","Discovered: ")+localName(d.name)+
+        L(" — انرسمت على خريطتك"," — inked onto your chart"),4200);
+      if(d.id==="wreck"){ addItem("scrap",8,true); addItem("metal",3,true);
+        toast(L("حطام السفينة! لقيت خردة ومعدن بين الحطام","Shipwreck! Scrap and metal among the wreckage"),4600);
+        refreshHotbar(); }
+      saveGame();
+    }
+  });
+  var ccx=Math.floor((player.pos.x+HALF)/16), ccz=Math.floor((player.pos.z+HALF)/16);
+  for(var dx=-1;dx<=1;dx++)for(var dz=-1;dz<=1;dz++)
+    G.chartCells[(ccx+dx)+","+(ccz+dz)]=1;
+  /* autosave with a quiet ember dot (SYS-15) */
+  autosaveT-=.5;
+  if(autosaveT<=0){ autosaveT=60;
+    if(saveGame()){ var dot=el("saveDot");
+      if(dot){ dot.style.opacity=1;
+        setTimeout(function(){dot.style.opacity=0;},1600); } } }
+}
+function setMarker(){
+  G.marker=[Math.round(player.pos.x),Math.round(player.pos.z)];
+  var m=COMPASS_MARKS.filter(function(x){return x.name==="علامتي";})[0];
+  if(!m){ m={name:"علامتي",x:G.marker[0],z:G.marker[1],col:"#ff8ad4"};
+    COMPASS_MARKS.push(m); }
+  m.x=G.marker[0]; m.z=G.marker[1];
+  buildCompassMarks(); saveGame();
+  toast(L("حطيت علامة هون — بتشوفها عالبوصلة والخريطة","Marker placed — see it on compass and chart"),3200);
+}
+
 /* ================= quests / HUD ================= */
 var QUESTS=[
  {text:function(){return L("اكسر جذوع شجر واجمع خشب (","Chop tree trunks and gather wood (")+Math.min(G.wood,8)+"/8)";},
@@ -6001,7 +6451,17 @@ var QUESTS=[
  {text:function(){return L("اصنع قوس صيد وأسهم واصطد من بعيد","Craft a hunting bow and arrows, hunt from afar");},
   done:function(){return !!(inv.bow&&inv.arrow>0);},
   reward:function(){addItem("arrow",8,true);}},
- {text:function(){return L("استكشف الجزيرة والبحر: المدينة، المصنع، القاعدة، والشعاب. اصمد أطول ما فيك!","Explore island and sea: town, factory, base and reef. Survive as long as you can!");},
+ {text:function(){return L("ابنِ محطاتك: طاولة صناعة وفرن صهر بقاعدتك (","Build your stations: workbench and forge at base (")+
+   Math.min(G.benchesPlaced,1)+"/1 · "+Math.min(G.forgesPlaced,1)+"/1)";},
+  done:function(){return G.benchesPlaced>=1&&G.forgesPlaced>=1;},
+  reward:function(){addItem("scrap",6,true);}},
+ {text:function(){return L("جهّز للغوص (أسطوانة هوا أو كشاف أو زعانف) واكتشف حطام السفينة جنوب غرب البحر","Gear up to dive (air tank, light or fins) and find the shipwreck south-west at sea");},
+  done:function(){return !!G.discovered.wreck;},
+  reward:function(){addItem("metal",4,true);}},
+ {text:function(){return L("اصنع مسدس خردة عند الفرن ورصاص إلو — وانتبه، صوتو بيجذب الذئاب","Craft a scrap pistol and ammo at the forge — its noise draws wolves");},
+  done:function(){return !!(inv.pistol&&inv.ammo>0);},
+  reward:function(){addItem("ammo",12,true);}},
+ {text:function(){return L("استكشف الجزيرة والبحر: المدينة، المصنع، القاعدة، والشعاب وحطام السفينة. اصمد أطول ما فيك!","Explore island and sea: town, factory, base, reef and the wreck. Survive as long as you can!");},
   done:function(){return false;}, reward:function(){}}
 ];
 function updateQuest(){ var q=QUESTS[G.questIdx];
@@ -6071,6 +6531,9 @@ function updateHUD(dt){
     el("waterNum").textContent=Math.ceil(clamp(G.water,0,100));
     el("stamNum").textContent=Math.ceil(clamp(G.stam,0,100));
     el("dayNum").textContent=G.day;
+    var tn=el("tempNum");
+    if(tn){ tn.textContent=Math.round(G.temp)+"°";
+      tn.style.color=G.temp<2?"#7fc4e8":G.temp>34?"#ff8a5c":""; }
     el("clock").textContent=G.time<.24?L("الليل","Night"):G.time<.34?L("الفجر","Dawn"):
       G.time<.62?L("النهار","Day"):G.time<.74?L("العصر","Afternoon"):
       G.time<.82?L("المغرب","Dusk"):L("الليل","Night");
@@ -6460,13 +6923,16 @@ function bindInput(){
     player.sprint=!player.sprint; this.classList.toggle("on",player.sprint); });
   el("eatBtn").addEventListener("click",eat);
   el("weaponBtn").addEventListener("click",function(){ initAudio();
-    weaponMode=weaponMode==="bow"?"melee":"bow"; toolKind=""; buildTool();
-    refreshWeaponBtn(); SFX.click(); vibrate(10);
-    toast(weaponMode==="bow"?L("القوس جاهز — عندك "+(inv.arrow||0)+" سهم، اطلق بزر الضرب","Bow ready — "+(inv.arrow||0)+" arrows, loose with attack")
+    var modes=["melee"]; if(inv.bow)modes.push("bow"); if(inv.pistol)modes.push("pistol");
+    weaponMode=modes[(modes.indexOf(weaponMode)+1)%modes.length];
+    toolKind=""; buildTool(); refreshWeaponBtn(); SFX.click(); vibrate(10);
+    toast(weaponMode==="bow"?L("القوس جاهز — عندك "+(inv.arrow||0)+" سهم، اطلق بزر الضرب","Bow ready — "+(inv.arrow||0)+" arrows, loose with attack"):
+      weaponMode==="pistol"?L("المسدس جاهز — عندك "+(inv.ammo||0)+" رصاصة، اطلق بزر الضرب","Pistol ready — "+(inv.ammo||0)+" bullets, fire with attack")
       :L("رجعت لسلاحك القريب","Back to melee"),1800); });
   el("craftBtn").addEventListener("click",openCraft);
   el("mapBtn").addEventListener("click",function(){ initAudio(); openMap(); });
   el("mapClose").addEventListener("click",closeMap);
+  el("mapMarker").addEventListener("click",function(){ setMarker(); drawMap(); });
   el("craftClose").addEventListener("click",closeCraft);
   el("chestClose").addEventListener("click",closeChest);
   el("chestDepositAll").addEventListener("click",function(){
@@ -6653,6 +7119,7 @@ function frame(now){
         updateInteraction(dt);
         updateAnimals(dt,darkness);
         updateArrows(dt);
+        updateSystems(dt);
         updatePeers(dt);
       } else if(G.dead){
         camera.position.y=lerp(camera.position.y,player.pos.y+.5,dt*3);
@@ -7140,7 +7607,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.013", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.018", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
@@ -7154,6 +7621,10 @@ function serializeSave(){
     fishCaught:G.fishCaught, chestStore:chestStore,
     respawnBed:G.respawnBed, slept:G.slept,
     chestsPlaced:G.chestsPlaced, bedsPlaced:G.bedsPlaced,
+    skinFill:G.skinFill, benchesPlaced:G.benchesPlaced,
+    forgesPlaced:G.forgesPlaced, trapsCaught:G.trapsCaught,
+    discovered:G.discovered, chartCells:Object.keys(G.chartCells),
+    marker:G.marker, trapsArmed:G.trapsArmed, dura:G.dura,
     name:PROFILE.name, room:wantOnline?net.room:"", started:true };
 }
 function saveGame(){
@@ -7182,6 +7653,15 @@ function applySaveData(s){
   G.pearls=s.pearls||0; G.fishCaught=s.fishCaught||0;
   chestStore=s.chestStore||{}; G.respawnBed=s.respawnBed||null;
   G.slept=s.slept||0; G.chestsPlaced=s.chestsPlaced||0; G.bedsPlaced=s.bedsPlaced||0;
+  G.skinFill=s.skinFill||0; G.benchesPlaced=s.benchesPlaced||0;
+  G.forgesPlaced=s.forgesPlaced||0; G.trapsCaught=s.trapsCaught||0;
+  G.discovered=s.discovered||{}; G.chartCells={};
+  (s.chartCells||[]).forEach(function(k){ G.chartCells[k]=1; });
+  G.marker=s.marker||null; G.trapsArmed=s.trapsArmed||{}; G.dura=s.dura||{};
+  if(G.marker){ var mm=COMPASS_MARKS.filter(function(x){return x.name==="علامتي";})[0];
+    if(!mm){ mm={name:"علامتي",x:G.marker[0],z:G.marker[1],col:"#ff8ad4"};
+      COMPASS_MARKS.push(mm); }
+    mm.x=G.marker[0]; mm.z=G.marker[1]; buildCompassMarks(); }
   G.quality=s.quality||SET.quality; SET.quality=G.quality;
   if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
   if(s.yaw!=null)player.yaw=s.yaw;
