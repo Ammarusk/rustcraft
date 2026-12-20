@@ -1235,6 +1235,10 @@ function hexToInt(hex){ return parseInt(String(hex||"#ffffff").replace("#",""),1
    Samples + looping ambience (birds / crickets / wind / water / fire / rain).
    Tiny synth only as a fallback if a file fails to load. */
 var AC=null, masterGain=null, sfxGain=null, ambGain=null, musicGain=null, musicStarted=false;
+/* Phase 2 audio: underwater low-pass on the master bus, a generated cave /
+   indoor reverb send, and positional playback with distance attenuation,
+   stereo direction and simple voxel occlusion. */
+var underwaterFilter=null, reverbNode=null, reverbGain=null, audioEnvTimer=0;
 var audioVol=SET.master, audioMuted=SET.muted;
 var sfxBuf={}, ambNodes={}, ambStarted=false, audioReady=false;
 var AUDIO_FILES=["chop1","chop2","chop3","chop4","woodbreak","treefall","stone1","stone2","stone3",
@@ -1255,11 +1259,83 @@ function applyAudioSettings(){
 }
 function ensureAC(){ if(AC)return true;
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return false; }
-  masterGain=AC.createGain(); masterGain.connect(AC.destination);
+  masterGain=AC.createGain();
+  underwaterFilter=AC.createBiquadFilter(); underwaterFilter.type="lowpass";
+  underwaterFilter.frequency.value=18000; underwaterFilter.Q.value=.4;
+  masterGain.connect(underwaterFilter); underwaterFilter.connect(AC.destination);
   sfxGain=AC.createGain(); sfxGain.connect(masterGain);
   ambGain=AC.createGain(); ambGain.connect(masterGain);
   musicGain=AC.createGain(); musicGain.connect(masterGain);
+  try{
+    var irLen=Math.floor(AC.sampleRate*1.7), ir=AC.createBuffer(2,irLen,AC.sampleRate);
+    for(var ch=0;ch<2;ch++){ var d=ir.getChannelData(ch);
+      for(var i=0;i<irLen;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/irLen,2.6); }
+    reverbNode=AC.createConvolver(); reverbNode.buffer=ir;
+    reverbGain=AC.createGain(); reverbGain.gain.value=0;
+    sfxGain.connect(reverbNode); reverbNode.connect(reverbGain);
+    reverbGain.connect(masterGain);
+  }catch(e){ reverbNode=null; reverbGain=null; }
   applyAudioSettings(); return true; }
+function audioOcclusion(pos){
+  /* 0 = clear line, 1 = buried behind terrain / walls. Sampled only when a
+     positional sound starts, so it costs nothing per frame. */
+  if(typeof getBlock!=="function"||typeof camera==="undefined")return 0;
+  var dx=pos.x-camera.position.x, dy=pos.y-camera.position.y,
+      dz=pos.z-camera.position.z, dist=Math.hypot(dx,dy,dz);
+  if(dist<2)return 0;
+  var steps=Math.min(18,Math.max(2,Math.floor(dist))), blocked=0;
+  for(var i=2;i<steps;i++){ var f=i/steps;
+    if(getBlock(Math.floor(camera.position.x+dx*f),
+                Math.floor(camera.position.y+dy*f),
+                Math.floor(camera.position.z+dz*f)))blocked++; }
+  return clamp(blocked/Math.max(1,steps-2)*1.6,0,1);
+}
+function playSampleAt(name,pos,vol,rate,maxDist){
+  if(!AC||AC.state!=="running"||!pos)return false;
+  var buf=sfxBuf[name]; if(!buf)return false;
+  var dx=pos.x-camera.position.x, dy=pos.y-camera.position.y,
+      dz=pos.z-camera.position.z, dist=Math.hypot(dx,dy,dz);
+  var range=maxDist||46; if(dist>range)return false;
+  var occ=audioOcclusion(pos);
+  var gain=(vol==null?.8:vol)*Math.pow(clamp(1-dist/range,0,1),1.35)*(1-occ*.72);
+  if(gain<.004)return false;
+  var src=AC.createBufferSource(); src.buffer=buf;
+  src.playbackRate.value=(rate||1)*(.94+Math.random()*.12);
+  var g=AC.createGain(); g.gain.value=gain;
+  var node=g;
+  if(occ>.12||(typeof G!=="undefined"&&G.underwater)){
+    var f=AC.createBiquadFilter(); f.type="lowpass";
+    f.frequency.value=G.underwater?620:lerp(9000,700,occ);
+    g.connect(f); node=f;
+  }
+  if(AC.createStereoPanner&&dist>.5){
+    var pan=AC.createStereoPanner();
+    var rightX=Math.cos(player.yaw), rightZ=-Math.sin(player.yaw);
+    pan.pan.value=clamp((dx*rightX+dz*rightZ)/dist,-.92,.92);
+    node.connect(pan); node=pan;
+  }
+  src.connect(g); node.connect(sfxGain||masterGain); src.start(); return true;
+}
+function pickPlayAt(names,pos,vol,rate,maxDist){
+  return playSampleAt(names[(Math.random()*names.length)|0],pos,vol,rate,maxDist); }
+function updateAudioEnvironment(dt){
+  if(!AC||AC.state!=="running")return;
+  audioEnvTimer-=dt; if(audioEnvTimer>0)return; audioEnvTimer=.22;
+  var under=typeof G!=="undefined"&&G.underwater;
+  if(underwaterFilter)underwaterFilter.frequency.setTargetAtTime(
+    under?640:18000,AC.currentTime,.12);
+  if(reverbGain&&typeof player!=="undefined"){
+    var roof=0;
+    for(var y=2;y<=7;y++)
+      if(getBlock(Math.floor(player.pos.x),Math.floor(player.pos.y)+y,
+                  Math.floor(player.pos.z))){ roof=y; break; }
+    var inCave=roof>0&&heightAt(Math.floor(player.pos.x),
+      Math.floor(player.pos.z))-player.pos.y>5;
+    reverbGain.gain.setTargetAtTime(under?.05:(inCave?.34:(roof?.13:0)),
+      AC.currentTime,.35);
+  }
+  if(under&&Math.random()<.34)playSample("splash2",.07,1.75);
+}
 function startMusic(){ if(!AC||musicStarted)return; musicStarted=true;
   try{
     var filter=AC.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=720;
@@ -1323,20 +1399,23 @@ var ambTimer=0;
 function setAmb(name,target){ var g=ambNodes[name]; if(!g||!AC)return;
   g.gain.setTargetAtTime(clamp(target,0,1),AC.currentTime,.6); }
 function updateAmbience(dt){
+  updateAudioEnvironment(dt);
   if(!ambStarted||!G.started)return;
   ambTimer-=dt; if(ambTimer>0)return; ambTimer=.3;
   var day=1-darkness, raining=(typeof weather!=="undefined"&&weather.intensity>0);
-  setAmb("amb_birds",raining?.02:.20*day*day);
-  setAmb("amb_crickets",raining?.01:.16*darkness);
-  setAmb("amb_wind",.10+darkness*.05+(raining?.10:0));
+  var under=G.underwater, muffle=under?.12:1;
+  setAmb("amb_birds",(raining?.02:.20*day*day)*muffle);
+  setAmb("amb_crickets",(raining?.01:.16*darkness)*muffle);
+  var storm=typeof weather!=="undefined"&&weather.state==="storm";
+  setAmb("amb_wind",(.10+darkness*.05+(raining?.10:0)+(storm?.16:0))*muffle);
   var nearWater=player.inWater||heightAt(Math.floor(player.pos.x),Math.floor(player.pos.z))<=WATER_Y+1.6;
-  setAmb("amb_water",player.inWater?.30:(nearWater?.16:.035));
+  setAmb("amb_water",under?.42:(player.inWater?.30:(nearWater?.16:.035)));
   var fireD=1e9;
   campfires.forEach(function(c){ var d=c.distanceTo(player.pos); if(d<fireD)fireD=d; });
-  setAmb("amb_fire",fireD<16?clamp(.34*(1-fireD/16),0,.34):0);
+  setAmb("amb_fire",(fireD<16?clamp(.34*(1-fireD/16),0,.34):0)*muffle);
   var swampy=moistAt(player.pos.x,player.pos.z)>.68&&player.pos.y<13;
-  setAmb("amb_swamp",swampy?.13*darkness+.04:0);
-  setAmb("amb_rain",raining?.34:0);
+  setAmb("amb_swamp",(swampy?.13*darkness+.04:0)*muffle);
+  setAmb("amb_rain",raining?(storm?.46:.34)*muffle:0);
 }
 /* synth fallback (only if a sample is missing) */
 function noiseBurst(dur,freq,vol,type){ if(!AC||AC.state!=="running")return;
@@ -1383,6 +1462,16 @@ var SFX={
   splash:function(){ if(!pickPlay(["splash1","splash2"],.65))noiseBurst(.3,1200,.3,"bandpass"); },
   thunder:function(){ playSample("thunder",.9,.95); },
   bird:function(){},
+  at:function(name,pos,vol,rate,maxDist){ return playSampleAt(name,pos,vol,rate,maxDist); },
+  animalAt:function(kind,pos){
+    if(kind==="wolf")return pickPlayAt(["howl","bark"],pos,.95,.92,64);
+    if(kind==="bear")return playSampleAt("bear",pos,1,.82,58);
+    if(kind==="boar")return pickPlayAt(["growl","bark"],pos,.55,.72,34);
+    if(kind==="deer")return pickPlayAt(["bark","hurt2"],pos,.34,1.5,30);
+    if(kind==="chicken")return pickPlayAt(["hurt3","click"],pos,.28,1.9,22);
+    return false;
+  },
+  splashAt:function(pos,vol){ return pickPlayAt(["splash1","splash2"],pos,vol||.6,1,38); },
   step:function(surface,sprint){
     var map={grass:["step_grass1","step_grass2"],dirt:["step_dirt1","step_dirt2"],
       gravel:["step_gravel"],stone:["step_stone"],wood:["step_wood1","step_wood2"],
@@ -1683,7 +1772,7 @@ var BLOCK_NAME_EN={1:"Grass",2:"Dirt",3:"Stone",4:"Packed gravel",5:"Wood planks
   30:"Wooden door",31:"Open door"};
 var NAME_EN={"برميل خردة":"Scrap barrel","صندوق مؤونة":"Supply crate","شجيرة توت":"Berry bush",
   "ذئب":"Wolf","خنزير بري":"Boar","غزال":"Deer","أرنب":"Rabbit","دجاجة":"Chicken","دب":"Bear",
-  "المدينة":"Town","المصنع":"Factory","القاعدة":"Base","الشط":"Beach","البحيرة":"Lake","الكهف":"Cave"};
+  "المدينة":"Town","المصنع":"Factory","القاعدة":"Base","الشط":"Beach","البحيرة":"Lake","الكهف":"Cave","الشعاب":"Reef"};
 function L(ar,en){ return SET.language==="en"?en:ar; }
 function itemName(k){ return SET.language==="en"?(ITEM_NAME_EN[k]||k):(ITEM_NAME[k]||k); }
 function blockName(t){ return SET.language==="en"?(BLOCK_NAME_EN[t]||"Block"):BLOCKS[t].name; }
@@ -3527,7 +3616,8 @@ function addCabins(){
 /* ================= game state ================= */
 var G={ started:false, paused:false, dead:false, time:.40, day:1, hp:100, food:100,
   water:100, stam:100, oxygen:100, underwater:false, exhausted:false, coldToast:0, fishCd:0,
-  kills:0, placed:0, wood:0, stoneGot:0, scrapGot:0, questIdx:0, swing:0, bob:0 };
+  kills:0, placed:0, wood:0, stoneGot:0, scrapGot:0, questIdx:0, swing:0, bob:0,
+  pearls:0, fishCaught:0, toolSwitch:0, reach:0 };
 var inv={dirt:0,stone:0,plank:12,log:0,sand:0,metal:0,glass:0,campfire:1,
          scrap:0,sulfur:0,berries:3,meat:0,bandage:0,foundation:0,wall:4,roof:0,
          door:0,stairs:0,hide:0,fish:0,cookedMeat:0,cookedFish:0,
@@ -3592,7 +3682,8 @@ function buildHotbar(){ var hb=el("hotbar"); hb.innerHTML="";
   });
   refreshHotbar();
 }
-function selectSlot(i){ selSlot=i; refreshHotbar(); updateViewmodel(); }
+function selectSlot(i){ if(i!==selSlot)G.toolSwitch=1;
+  selSlot=i; refreshHotbar(); updateViewmodel(); }
 function refreshHotbar(){ var hb=el("hotbar");
   for(var i=0;i<hb.children.length;i++){ var s=hb.children[i], item=HOTBAR[i];
     s.classList.toggle("sel",i===selSlot);
@@ -3872,6 +3963,7 @@ function updatePlayer(dt){
         player.vel.y=0; break; } } }
   if(!player.onGround&&collides(player.pos.x,player.pos.y-.06,player.pos.z))player.onGround=true;
   if(player.onGround&&!wasGround){
+    if(SET.motion)player.landDip=clamp(-fallV*.016,.04,.30);
     if(fallV<-6){ SFX.step("stone",false); if(fallV<-11)SFX.hit(); }
     if(fallV<-15)damage(Math.round((-fallV-15)*2.2),"وقعت من عالي!"); }
   var limit=worldLimit();
@@ -3923,17 +4015,44 @@ function updatePlayer(dt){
   player._visDelta=lerp(player._visDelta||0,
     player.onGround?visualGroundDelta(player.pos.x,player.pos.y,player.pos.z):0,
     clamp(dt*9,0,1));
+  /* Phase 2 motion: landing spring, strafe lean, swim roll and idle breath.
+     All of it is frame-rate independent and obeys the motion setting. */
+  player.landDip=Math.max(0,(player.landDip||0)-dt*.85);
+  var landY=SET.motion?-Math.sin(clamp(player.landDip/.30,0,1)*Math.PI)*.11:0;
+  var swimT=performance.now()*.001;
+  var swimBob=SET.motion&&player.inWater?
+    Math.sin(swimT*2.1)*.035*clamp(moving/3.5,.25,1):0;
   camera.position.set(player.pos.x,
-    player.pos.y+player.eye+bobY+(player._visDelta||0),player.pos.z);
-  camera.rotation.set(player.pitch,player.yaw,SET.motion?Math.sin(G.bob)*.006*clamp(moving/5,0,1):0);
-  var targetFov=(SET.fov||74)+(sprint&&moving>5.6&&SET.motion?6:0);
+    player.pos.y+player.eye+bobY+landY+swimBob+(player._visDelta||0),player.pos.z);
+  var lean=SET.motion?clamp(-str*.028,-.04,.04)+
+    Math.sin(G.bob)*.006*clamp(moving/5,0,1)+
+    (player.inWater?Math.sin(swimT*1.7)*.018*clamp(moving/3.5,0,1):0):0;
+  camera.rotation.set(player.pitch,player.yaw,lean);
+  var targetFov=(SET.fov||74)+(sprint&&moving>5.6&&SET.motion?6:0)+
+    (G.underwater&&SET.motion?3:0);
   if(Math.abs(camera.fov-targetFov)>.1){ camera.fov=lerp(camera.fov,targetFov,dt*7); camera.updateProjectionMatrix(); }
-  /* viewmodel swing */
+  /* First-person animation set: swing arc with recovery, tool switching,
+     interact reach, crouch/swim posture and breathing idle. */
   G.swing=Math.max(0,G.swing-dt*3.4);
-  var sw=Math.sin(G.swing*Math.PI);
-  axe.rotation.x=-sw*1.5; axe.position.y=-sw*.14; axe.position.z=-sw*.2;
-  vm.position.y=-.5+(SET.motion?Math.sin(G.bob*2)*.018*clamp(moving/5,0,1):0);
-  if(heldBlock)heldBlock.rotation.y=.7+Math.sin(G.bob)*.05;
+  G.toolSwitch=Math.max(0,(G.toolSwitch||0)-dt*3.8);
+  G.reach=Math.max(0,(G.reach||0)-dt*3.1);
+  var sw=Math.sin(G.swing*Math.PI), swArc=Math.sin(G.swing*Math.PI*.82);
+  var switchDip=Math.sin(G.toolSwitch*Math.PI);
+  var reach=Math.sin(G.reach*Math.PI);
+  var breath=SET.motion?Math.sin(swimT*1.55)*.006:0;
+  var swimStroke=SET.motion&&player.inWater&&moving>.5?
+    Math.sin(swimT*3.4)*clamp(moving/4,0,1):0;
+  axe.rotation.set(-sw*1.5+swimStroke*.16+switchDip*.55,
+    -swArc*.38+swimStroke*.10,swArc*.30+swimStroke*.22);
+  axe.position.set(-swArc*.10,-sw*.14-switchDip*.20+breath,-sw*.2-reach*.16);
+  var baseVmX=camera.aspect<1?.2:.42;
+  vm.position.x=baseVmX+(SET.motion?Math.sin(G.bob)*.012*clamp(moving/5,0,1):0);
+  vm.position.y=-.5+(SET.motion?Math.sin(G.bob*2)*.018*clamp(moving/5,0,1):0)+
+    landY*.55-(player.crouch?.055:0)+(player.inWater?-.035+swimStroke*.025:0);
+  vm.position.z=(camera.aspect<1?-1.02:-.85)-reach*.05;
+  vm.rotation.z=SET.motion?lean*.65+swimStroke*.06:0;
+  if(heldBlock){ heldBlock.rotation.y=.7+Math.sin(G.bob)*.05;
+    heldBlock.position.y=-.3-switchDip*.14+breath; }
 }
 function damage(n,why){ if(G.dead||!G.started)return;
   n=Math.max(1,Math.round(n*difficultyRates().damage));
@@ -4095,21 +4214,24 @@ function animalModel(kind){
   });
   g.add(head);
   /* tail */
+  var tailObj=null;
   if(kind==="chicken"){
     for(var tf=0;tf<4;tf++){
       var feather=ellipsoid(bm,.05,.3,.09,(tf-1.5)*.07,bodyY+.3,-conf.len*sc*.55);
       feather.rotation.x=-.8; feather.rotation.z=(tf-1.5)*.22; g.add(feather);
     }
   } else if(kind==="rabbit"){
-    g.add(ellipsoid(dm,.11,.11,.11,0,bodyY+.05,-conf.len*sc*.55));
+    tailObj=ellipsoid(dm,.11,.11,.11,0,bodyY+.05,-conf.len*sc*.55);
+    g.add(tailObj);
   } else if(kind==="deer"){
-    var dtail=ellipsoid(dm,.07,.16,.07,0,bodyY+.14,-conf.len*sc*.56);
-    dtail.rotation.x=.5; g.add(dtail);
+    tailObj=ellipsoid(dm,.07,.16,.07,0,bodyY+.14,-conf.len*sc*.56);
+    tailObj.rotation.x=.5; g.add(tailObj);
   } else {
-    var tail=new THREE.Mesh(new THREE.ConeGeometry(
+    tailObj=new THREE.Mesh(new THREE.ConeGeometry(
       (kind==="wolf"?.11:.07)*sc,(kind==="wolf"?.62:.45)*sc,9),bm);
-    tail.position.set(0,bodyY+.08*sc,-conf.len*sc*.58);
-    tail.rotation.x=kind==="wolf"?2.25:2.7; tail.castShadow=true; g.add(tail);
+    tailObj.position.set(0,bodyY+.08*sc,-conf.len*sc*.58);
+    tailObj.rotation.x=kind==="wolf"?2.25:2.7;
+    tailObj.castShadow=true; g.add(tailObj);
   }
   /* legs: tapered capsules with hooves/paws */
   [[-.18,.34],[.18,.34],[-.18,-.36],[.18,-.36]].forEach(function(p,li){
@@ -4126,7 +4248,7 @@ function animalModel(kind){
     hoof.position.set(0,-conf.leg+.035,.02); pivot.add(hoof);
     g.add(pivot); legs.push(pivot);
   });
-  return {group:g,legs:legs,head:head,bodyMat:bm,conf:conf};
+  return {group:g,legs:legs,head:head,tail:tailObj,bodyMat:bm,conf:conf};
 }
 var SPECIES={ wolf:{hp:34,speed:4.6,dmg:9,hostile:true,meat:1,name:"ذئب"},
               boar:{hp:30,speed:3.4,dmg:6,hostile:false,meat:2,name:"خنزير بري"},
@@ -4138,9 +4260,10 @@ function spawnAnimal(kind,x,z){
   var m=animalModel(kind), sp=SPECIES[kind];
   var y=groundY(x,z); if(y<=WATER_Y)return null;
   m.group.position.set(x,y,z); m.group.visible=false; scene.add(m.group);
-  var a={kind:kind,mesh:m.group,legs:m.legs,head:m.head,bodyMat:m.bodyMat,
+  var a={kind:kind,mesh:m.group,legs:m.legs,head:m.head,tail:m.tail,bodyMat:m.bodyMat,
     hp:sp.hp,maxHp:sp.hp,yaw:R()*Math.PI*2,state:"wander",timer:R()*4,
-    tx:x,tz:z,atkCd:0,flash:0,phase:R()*9,alive:true,conf:m.conf};
+    tx:x,tz:z,homeX:x,homeZ:z,atkCd:0,flash:0,phase:R()*9,alive:true,conf:m.conf,
+    headPitch:0,headYaw:0,callCd:4+R()*14,alert:0,sleepBlend:0};
   animals.push(a); return a;
 }
 function scatterAnimals(){
@@ -4154,55 +4277,157 @@ function scatterAnimals(){
     if(scatterOK(Math.floor(x4),Math.floor(z4)))spawnAnimal("chicken",x4,z4); }
   spawnAnimal("bear",-24,-58); spawnAnimal("bear",52,44); spawnAnimal("bear",-66,20);
 }
+function chooseAnimalBehavior(a,p,darkness){
+  var roll=R(), nearWater=heightAt(Math.floor(p.x),Math.floor(p.z))<=WATER_Y+1.9;
+  if(!SPECIES[a.kind].hostile&&darkness>.55&&roll<.30){
+    a.state="sleep"; a.timer=7+R()*9; return;
+  }
+  if(nearWater&&roll<.42){ a.state="drink"; a.timer=3+R()*3; return; }
+  if(roll<.58){ a.state="graze"; a.timer=3.5+R()*4.5; return; }
+  if(roll<.72){ a.state="idle"; a.timer=2+R()*3; return; }
+  a.state="wander"; a.timer=4+R()*5;
+  a.tx=clamp(a.homeX+(R()-.5)*34,-HALF+4,HALF-4);
+  a.tz=clamp(a.homeZ+(R()-.5)*34,-HALF+4,HALF-4);
+  if(heightAt(Math.floor(a.tx),Math.floor(a.tz))<=WATER_Y+.4){
+    a.tx=a.homeX; a.tz=a.homeZ;
+  }
+}
 function updateAnimals(dt,darkness){
+  var playerSpeed=Math.hypot(player.vel.x,player.vel.z);
+  var detect=(player.crouch?.52:1)*(playerSpeed>6.2?1.35:playerSpeed>1?1:.78);
   for(var i=animals.length-1;i>=0;i--){ var a=animals[i];
     if(!a.alive)continue;
     var sp=SPECIES[a.kind], p=a.mesh.position;
     var dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);
-    a.mesh.visible=dist<78;
-    a.atkCd-=dt; a.flash=Math.max(0,a.flash-dt*5);
-    if(dist>92&&a.kind!=="wolf")continue; /* far: no AI/ground scans */
+    a.mesh.visible=dist<82;
+    a.atkCd-=dt; a.flash=Math.max(0,a.flash-dt*5); a.callCd-=dt;
+    if(dist>96&&a.kind!=="wolf")continue; /* far: no AI/ground scans */
     if(!a._em){ a._em=1; a.bodyMat.emissive=new THREE.Color(0xaa1a08); }
     a.bodyMat.emissiveIntensity=a.flash*.8;
-    var speed=0, wantYaw=a.yaw;
-    var aggro=sp.hostile&&G.started&&!G.dead&&
-      (a.kind==="wolf"?dist<34:(dist<15||a.state==="chase"));
-    if(a.kind==="wolf"&&darkness<.25&&dist>26){ scene.remove(a.mesh); animals.splice(i,1); continue; }
-    if(aggro){ a.state="chase"; wantYaw=Math.atan2(dx,dz); speed=sp.speed;
-      if(dist<1.9&&a.atkCd<=0){ a.atkCd=1.05; damage(sp.dmg,sp.name+" عضّك!");
-        a.head.position.z=a.conf.len*a.conf.scale/2+.3; }
-    } else if((a.kind==="rabbit"||a.kind==="chicken")&&dist<7&&G.started&&!player.crouch){
-      a.state="flee"; a.timer=Math.max(a.timer,.8);
-      wantYaw=Math.atan2(-dx,-dz); speed=sp.speed*1.2;
-    } else if(a.state==="flee"){ wantYaw=Math.atan2(-dx,-dz); speed=sp.speed*1.25;
-      a.timer-=dt; if(a.timer<=0)a.state="wander";
-    } else { a.timer-=dt;
-      if(a.timer<=0){ a.timer=2.5+R()*4;
-        a.tx=p.x+(R()-.5)*26; a.tz=p.z+(R()-.5)*26; }
+    if(a.callCd<=0&&dist<46&&G.started){
+      a.callCd=9+R()*18;
+      if(a.state==="alert"||a.state==="chase"||R()<.42)SFX.animalAt(a.kind,p);
+    }
+    var speed=0, wantYaw=a.yaw, headPitch=0, headYaw=0;
+    if(a.kind==="wolf"&&darkness<.25&&dist>26){
+      scene.remove(a.mesh); animals.splice(i,1); continue; }
+    if(sp.hostile&&G.started&&!G.dead){
+      var chaseRange=(a.kind==="wolf"?31:15)*detect;
+      var alertRange=(a.kind==="wolf"?47:25)*detect;
+      if(dist<chaseRange||a.state==="chase"&&dist<chaseRange*1.45){
+        a.state="chase"; wantYaw=Math.atan2(dx,dz); speed=sp.speed;
+        headPitch=-.10;
+        if(dist<1.95&&a.atkCd<=0){ a.atkCd=1.05;
+          damage(sp.dmg,sp.name+" عضّك!");
+          a.head.position.z=a.conf.len*a.conf.scale/2+.32;
+          SFX.animalAt(a.kind,p);
+        }
+      } else if(dist<alertRange){
+        a.state="alert"; wantYaw=Math.atan2(dx,dz); headPitch=-.16;
+        speed=a.kind==="wolf"&&dist>19?1.15:0; /* stalk, then commit */
+      } else if(a.state==="chase"||a.state==="alert"){
+        a.state="wander"; a.timer=0;
+      }
+    }
+    if(!sp.hostile&&G.started&&!G.dead){
+      var fleeRange=(a.kind==="deer"?11:a.kind==="boar"?8.5:8)*detect;
+      var noticeRange=fleeRange+7;
+      var threatened=dist<fleeRange&&(!player.crouch||dist<3.6||playerSpeed>6);
+      if(a.state==="sleep"&&dist<5.8){
+        a.state="flee"; a.timer=2.6; SFX.animalAt(a.kind,p);
+      } else if(threatened){
+        if(a.state!=="flee")SFX.animalAt(a.kind,p);
+        a.state="flee"; a.timer=Math.max(a.timer,1.4);
+      } else if(dist<noticeRange&&playerSpeed>.7&&a.state!=="flee"){
+        a.state="alert"; a.timer=Math.max(a.timer,.75);
+      }
+    }
+    if(a.state==="flee"){
+      wantYaw=Math.atan2(-dx,-dz); speed=sp.speed*1.28; headPitch=-.08;
+      a.timer-=dt; if(a.timer<=0){ a.state="idle"; a.timer=1.6+R()*2; }
+    } else if(a.state==="alert"&&!sp.hostile){
+      wantYaw=Math.atan2(dx,dz); headPitch=-.18; a.timer-=dt;
+      if(a.timer<=0)chooseAnimalBehavior(a,p,darkness);
+    } else if(a.state==="sleep"){
+      headPitch=.72; a.timer-=dt;
+      if(a.timer<=0||darkness<.28)chooseAnimalBehavior(a,p,darkness);
+    } else if(a.state==="graze"||a.state==="drink"){
+      var dip=a.state==="drink"?.78:.58;
+      headPitch=dip+Math.sin(a.phase*1.35)*.16;
+      headYaw=Math.sin(a.phase*.43)*.18;
+      a.timer-=dt; if(a.timer<=0)chooseAnimalBehavior(a,p,darkness);
+    } else if(a.state==="idle"){
+      headYaw=Math.sin(a.phase*.62)*.55;
+      headPitch=Math.sin(a.phase*.9)*.08;
+      a.timer-=dt; if(a.timer<=0)chooseAnimalBehavior(a,p,darkness);
+    } else if(a.state==="wander"){
+      a.timer-=dt;
+      if(a.timer<=0)chooseAnimalBehavior(a,p,darkness);
       var ddx=a.tx-p.x,ddz=a.tz-p.z;
-      if(Math.hypot(ddx,ddz)>1.2){ wantYaw=Math.atan2(ddx,ddz); speed=sp.speed*.42; }
+      if(Math.hypot(ddx,ddz)>1.25){
+        wantYaw=Math.atan2(ddx,ddz); speed=sp.speed*.40;
+      }
     }
     var dy=wantYaw-a.yaw;
     while(dy>Math.PI)dy-=Math.PI*2; while(dy<-Math.PI)dy+=Math.PI*2;
-    a.yaw+=clamp(dy,-2.6*dt,2.6*dt);
-    if(speed>0){ p.x+=Math.sin(a.yaw)*speed*dt; p.z+=Math.cos(a.yaw)*speed*dt;
-      a.phase+=dt*speed*2.6; }
+    var turnRate=a.state==="alert"?4.2:(speed>sp.speed*.8?3.4:2.3);
+    a.yaw+=clamp(dy,-turnRate*dt,turnRate*dt);
+    if(speed>0){
+      var nx=p.x+Math.sin(a.yaw)*speed*dt, nz=p.z+Math.cos(a.yaw)*speed*dt;
+      if(heightAt(Math.floor(nx),Math.floor(nz))>WATER_Y+.25){
+        p.x=nx; p.z=nz;
+      } else {
+        /* shore avoidance: turn back toward home instead of walking in */
+        a.tx=a.homeX; a.tz=a.homeZ;
+        if(a.state!=="flee"&&a.state!=="chase")a.state="wander";
+        a.yaw+=dt*2.8;
+      }
+    }
+    a.phase+=dt*(speed>0?speed*2.55:.95);
     p.x=clamp(p.x,-HALF+2,HALF-2); p.z=clamp(p.z,-HALF+2,HALF-2);
     if(speed>0||a._gy==null){ a._gy=Math.max(groundY(p.x,p.z),WATER_Y-.5);
       a._gy+=visualGroundDelta(p.x,a._gy,p.z); }
-    p.y=lerp(p.y,a._gy,clamp(dt*9,0,1));
+    a.sleepBlend=lerp(a.sleepBlend||0,a.state==="sleep"?1:0,clamp(dt*2.4,0,1));
+    var hop=0;
+    if(a.kind==="rabbit"&&speed>0)hop=Math.abs(Math.sin(a.phase))*.22;
+    if(a.kind==="deer"&&a.state==="flee")hop=Math.abs(Math.sin(a.phase*.72))*.28;
+    if(a.kind==="chicken"&&speed>0)hop=Math.abs(Math.sin(a.phase*1.4))*.05;
+    p.y=lerp(p.y,a._gy+hop-a.sleepBlend*.22*a.conf.scale,clamp(dt*10,0,1));
     a.mesh.rotation.y=a.yaw;
-    var sw=speed>0?Math.sin(a.phase)*.65:0;
-    a.legs[0].rotation.x=sw; a.legs[3].rotation.x=sw;
-    a.legs[1].rotation.x=-sw; a.legs[2].rotation.x=-sw;
-    a.head.position.z=lerp(a.head.position.z,a.conf.len*a.conf.scale/2,dt*6);
-    a.head.rotation.x=speed===0&&a.state==="wander"?Math.max(0,Math.sin(a.phase*.4))*.5:0;
+    a.mesh.rotation.x=lerp(a.mesh.rotation.x,
+      a.kind==="bear"&&a.state==="alert"?-.17:
+      a.state==="sleep"?.06:0,clamp(dt*4,0,1));
+    a.mesh.rotation.z=lerp(a.mesh.rotation.z,
+      speed>0?Math.sin(a.phase)*.025:0,clamp(dt*6,0,1));
+    var breathe=1+Math.sin(a.phase*(a.state==="sleep"?.55:1.15))*
+      (a.state==="sleep"?.018:.008);
+    a.mesh.scale.set(1,breathe,1);
+    var legAmp=speed>0?clamp(speed/sp.speed,0,1.25)*.68:0;
+    var sw=Math.sin(a.phase)*legAmp;
+    var targets;
+    if(a.sleepBlend>.03){
+      targets=[.95,-.95,-.72,.72].map(function(v){return v*a.sleepBlend;});
+    } else if((a.kind==="rabbit"||a.kind==="deer")&&speed>sp.speed*.75){
+      targets=[sw,sw,-sw,-sw]; /* bound / hop gait */
+    } else targets=[sw,-sw,-sw,sw];
+    for(var li=0;li<4;li++)
+      a.legs[li].rotation.x=lerp(a.legs[li].rotation.x,targets[li],clamp(dt*13,0,1));
+    a.headPitch=lerp(a.headPitch||0,headPitch,clamp(dt*5.5,0,1));
+    a.headYaw=lerp(a.headYaw||0,headYaw,clamp(dt*4.5,0,1));
+    a.head.rotation.x=a.headPitch;
+    a.head.rotation.y=a.headYaw;
+    a.head.position.z=lerp(a.head.position.z,
+      a.conf.len*a.conf.scale/2,clamp(dt*6,0,1));
+    if(a.tail)a.tail.rotation.z=Math.sin(a.phase*
+      (a.state==="alert"?3.2:1.7))*(a.state==="sleep"?.04:.20);
   }
 }
 function hitAnimal(a,dmg){
   a.hp-=dmg; a.flash=1; SFX.hit(); hitmark();
-  if(Math.random()>.45){ if(a.kind==="wolf")SFX.bark();
-    else if(a.kind==="bear")SFX.bear(); else SFX.hurt(); }
+  SFX.animalAt(a.kind,a.mesh.position);
+  var kx=a.mesh.position.x-player.pos.x, kz=a.mesh.position.z-player.pos.z;
+  var kd=Math.hypot(kx,kz)||1;
+  a.mesh.position.x+=kx/kd*.34; a.mesh.position.z+=kz/kd*.34;
   burst(a.mesh.position.clone().add(new THREE.Vector3(0,.8,0)),0xa83226,16,3.4,3);
   if(a.hp<=0){ a.alive=false; G.kills++;
     a.mesh.rotation.z=Math.PI/2; a.mesh.position.y+=.3;
@@ -4215,8 +4440,530 @@ function hitAnimal(a,dmg){
     var mesh=a.mesh; setTimeout(function(){ scene.remove(mesh); },2600);
     animals.splice(animals.indexOf(a),1);
   } else if(a.kind==="deer"||a.kind==="boar"||a.kind==="rabbit"||a.kind==="chicken"){
-    a.state="flee"; a.timer=3.2; }
+    a.state="flee"; a.timer=3.4; }
   else a.state="chase";
+}
+
+
+/* ================= Phase 2: living ocean =================
+   Instanced fish schools, turtles, jellyfish, kelp/coral, pearl oysters,
+   bubbles, gulls and one reef shark. A handful of draw calls total, so the
+   60 FPS budget survives; matrices update in one tight loop. */
+var marine={ready:false,time:0,fish:[],fishBody:null,fishTail:null,
+  turtles:[],jellies:[],jellyDome:null,jellyTent:null,gulls:[],
+  gullBody:null,gullWingR:null,gullWingL:null,oysters:[],oysterMesh:null,
+  bubbles:null,bubbleData:[],shark:null,sharkTail:null,sharkAngle:0,
+  sharkBiteCd:0,sharkWarnCd:0,jumpTimer:6,jumper:null,jumpT:0,
+  jumpFrom:null,jumpTo:null,spots:[]};
+var _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),
+    _p=new THREE.Vector3(),_s=new THREE.Vector3();
+function seabedY(x,z){ return heightAt(Math.floor(x),Math.floor(z))+1; }
+function findWaterSpots(count){
+  var spots=[],tries=0;
+  while(spots.length<count&&tries<900){
+    tries++;
+    var a=R()*Math.PI*2,r=34+R()*54;
+    var x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(heightAt(Math.floor(x),Math.floor(z))>WATER_Y-2.1)continue;
+    if(spots.some(function(s){return Math.hypot(s.x-x,s.z-z)<17;}))continue;
+    spots.push({x:x,z:z});
+  }
+  while(spots.length<count){
+    var aa=spots.length/count*Math.PI*2;
+    spots.push({x:Math.cos(aa)*84,z:Math.sin(aa)*84});
+  }
+  return spots;
+}
+function scatterWaterItems(count,maxH){
+  var items=[],tries=0;
+  while(items.length<count&&tries<count*26){
+    tries++;
+    var x=(R()-.5)*184,z=(R()-.5)*184,h=heightAt(Math.floor(x),Math.floor(z));
+    if(h>maxH)continue;
+    items.push({x:x,z:z,y:h+1});
+  }
+  return items;
+}
+function createMarineLife(){
+  if(marine.ready)return; marine.ready=true;
+  var spots=findWaterSpots(7); marine.spots=spots;
+  if(typeof COMPASS_MARKS!=="undefined"&&
+     !COMPASS_MARKS.some(function(m){return m.name==="الشعاب";})){
+    COMPASS_MARKS.push({name:"الشعاب",x:spots[0].x,z:spots[0].z,col:"#63d8c8"});
+    if(typeof compassMarkEls!=="undefined"&&compassMarkEls)buildCompassMarks();
+  }
+  /* --- fish schools --- */
+  var schoolCols=[0x9fc6d8,0xe08a3c,0x3fa8a0,0xe3cd6a,0xc96a8a,0x7a9fd4,0xb8d47a];
+  var perSchool=18,totalFish=spots.length*perSchool;
+  var fishMat=new THREE.MeshStandardMaterial({roughness:.38,metalness:.28,
+    envMapIntensity:.8});
+  marine.fishBody=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1,10,7),fishMat,totalFish);
+  marine.fishTail=new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1,1,4),
+    new THREE.MeshStandardMaterial({roughness:.5,metalness:.15,
+      side:THREE.DoubleSide}),totalFish);
+  marine.fishBody.frustumCulled=false; marine.fishTail.frustumCulled=false;
+  var fi=0;
+  spots.forEach(function(spot,si){
+    for(var k=0;k<perSchool;k++){
+      var size=.75+R()*.65;
+      marine.fish.push({spot:spot,phase:R()*Math.PI*2,
+        orbit:2.2+R()*5.4,speed:(.16+R()*.13)*(si%2?-1:1),
+        depth:lerp(Math.max(seabedY(spot.x,spot.z)+.9,1.4),WATER_Y-1.15,R()),
+        size:size,wig:5.5+R()*3.5});
+      var col=new THREE.Color(schoolCols[si%schoolCols.length]);
+      col.offsetHSL((R()-.5)*.03,0,(R()-.5)*.10);
+      marine.fishBody.setColorAt(fi,col);
+      marine.fishTail.setColorAt(fi,col.clone().multiplyScalar(.72));
+      fi++;
+    }
+  });
+  if(marine.fishBody.instanceColor)marine.fishBody.instanceColor.needsUpdate=true;
+  if(marine.fishTail.instanceColor)marine.fishTail.instanceColor.needsUpdate=true;
+  scene.add(marine.fishBody); scene.add(marine.fishTail);
+  /* --- turtles --- */
+  var shellMat=new THREE.MeshStandardMaterial({color:0x4c6a42,roughness:.72,
+    envMapIntensity:.35});
+  var skinMat=new THREE.MeshStandardMaterial({color:0x7a9a68,roughness:.85});
+  for(var ti=0;ti<5;ti++){
+    var tg=new THREE.Group();
+    var shell=ellipsoid(shellMat,.52,.24,.68,0,0,0); shell.castShadow=false;
+    tg.add(shell);
+    var belly=ellipsoid(new THREE.MeshStandardMaterial({color:0xd8cf9f,
+      roughness:.9}),.44,.15,.58,0,-.12,0); belly.castShadow=false; tg.add(belly);
+    var thead=ellipsoid(skinMat,.15,.13,.18,0,.02,.78); thead.castShadow=false;
+    tg.add(thead);
+    var flippers=[];
+    [[-.52,.38],[.52,.38],[-.46,-.42],[.46,-.42]].forEach(function(fp){
+      var pivot=new THREE.Group(); pivot.position.set(fp[0],-.05,fp[1]);
+      var fin=ellipsoid(skinMat,.34,.05,.17,fp[0]<0?-.24:.24,0,0);
+      fin.castShadow=false; pivot.add(fin); tg.add(pivot); flippers.push(pivot);
+    });
+    scene.add(tg);
+    marine.turtles.push({group:tg,flippers:flippers,spot:spots[ti%spots.length],
+      phase:R()*Math.PI*2,radius:6+R()*8,speed:.10+R()*.07});
+  }
+  /* --- jellyfish --- */
+  var jellyCount=16;
+  marine.jellyDome=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.44,12,8,0,Math.PI*2,0,Math.PI*.55),
+    new THREE.MeshStandardMaterial({color:0xd8a8e8,roughness:.25,
+      transparent:true,opacity:.55,emissive:0x6a3a8a,emissiveIntensity:.55,
+      side:THREE.DoubleSide,depthWrite:false}),jellyCount);
+  marine.jellyTent=new THREE.InstancedMesh(
+    new THREE.ConeGeometry(.30,1.15,8,1,true),
+    new THREE.MeshStandardMaterial({color:0xc898e0,roughness:.4,
+      transparent:true,opacity:.34,emissive:0x4a2a6a,emissiveIntensity:.4,
+      side:THREE.DoubleSide,depthWrite:false}),jellyCount);
+  marine.jellyDome.frustumCulled=false; marine.jellyTent.frustumCulled=false;
+  for(var ji=0;ji<jellyCount;ji++){
+    var js=spots[ji%spots.length];
+    marine.jellies.push({x:js.x+(R()-.5)*14,z:js.z+(R()-.5)*14,
+      y:lerp(1.8,WATER_Y-1.5,R()),phase:R()*Math.PI*2,drift:.12+R()*.2});
+  }
+  scene.add(marine.jellyDome); scene.add(marine.jellyTent);
+  /* --- kelp + coral + beach shells (sectored instancing) --- */
+  var kelpTex=canvasTex(128,function(g,S){
+    var r=mulberry(77); g.clearRect(0,0,S,S);
+    for(var i=0;i<26;i++){
+      var x=8+r()*(S-16),h=S*(.55+r()*.45),lean=(r()-.5)*36;
+      var grad=g.createLinearGradient(0,S,0,S-h);
+      grad.addColorStop(0,"#1e4c34"); grad.addColorStop(1,"#4fae7a");
+      g.fillStyle=grad; g.beginPath();
+      g.moveTo(x-4,S); g.quadraticCurveTo(x-2,S-h*.6,x+lean,S-h);
+      g.quadraticCurveTo(x+2,S-h*.6,x+4,S); g.closePath(); g.fill();
+    }
+  });
+  var kelpGeo=new THREE.PlaneGeometry(1.25,3.4); kelpGeo.translate(0,1.7,0);
+  var kelpMat=windify(new THREE.MeshStandardMaterial({map:kelpTex,
+    alphaTest:.32,side:THREE.DoubleSide,roughness:.9}),".055");
+  makeInstanced(kelpGeo,kelpMat,scatterWaterItems(260,4.6).map(function(it){
+    var sc=.7+R()*1.15;
+    return {pos:new THREE.Vector3(it.x,it.y-.15,it.z),
+      quat:quatFromEuler(0,R()*Math.PI,0),
+      scale:new THREE.Vector3(sc,sc*(.8+R()*.8),sc),
+      color:new THREE.Color().setHSL(.36+R()*.08,.55,.32+R()*.2)};
+  }),{range:84,veg:true,receive:false});
+  makeInstanced(new THREE.IcosahedronGeometry(.58,0),
+    new THREE.MeshStandardMaterial({roughness:.82,flatShading:true}),
+    scatterWaterItems(120,4.9).map(function(it){
+      var sc=.55+R()*1.25;
+      return {pos:new THREE.Vector3(it.x,it.y+.08,it.z),
+        quat:quatFromEuler(R()*.5,R()*Math.PI,R()*.5),
+        scale:new THREE.Vector3(sc,sc*.62,sc),
+        color:new THREE.Color([0xe07a5a,0xd45a7a,0x9a6ad4,0x3fa8a0,
+          0xe3a13c][(R()*5)|0])};
+    }),{range:84,receive:false});
+  var shellItems=[],shellTries=0;
+  while(shellItems.length<80&&shellTries<2600){
+    shellTries++;
+    var sx=(R()-.5)*188,sz=(R()-.5)*188,sh=heightAt(Math.floor(sx),Math.floor(sz));
+    if(sh<6||sh>7)continue;
+    var ssc=.7+R()*1.1;
+    shellItems.push({pos:new THREE.Vector3(sx,sh+1.04,sz),
+      quat:quatFromEuler(0,R()*Math.PI,0),
+      scale:new THREE.Vector3(ssc,ssc*.42,ssc*.8),
+      color:new THREE.Color([0xf0e2cc,0xe8c8b8,0xd8b8d8,0xf4efe4][(R()*4)|0])});
+  }
+  makeInstanced(new THREE.SphereGeometry(.20,9,6),
+    new THREE.MeshStandardMaterial({roughness:.55,envMapIntensity:.5}),
+    shellItems,{range:66,receive:false});
+  /* --- pearl oysters: dive loot that refills a little air --- */
+  var oysterSpots=scatterWaterItems(14,4.2);
+  marine.oysterMesh=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1,12,8),
+    new THREE.MeshStandardMaterial({color:0xf4ead8,roughness:.28,
+      metalness:.12,emissive:0x8a7a52,emissiveIntensity:.5,
+      envMapIntensity:1}),Math.max(1,oysterSpots.length));
+  marine.oysterMesh.frustumCulled=false;
+  oysterSpots.forEach(function(it,i){
+    marine.oysters.push({pos:new THREE.Vector3(it.x,it.y+.28,it.z),
+      taken:0,phase:R()*Math.PI*2,idx:i});
+  });
+  scene.add(marine.oysterMesh);
+  /* --- bubbles --- */
+  var bubbleCount=170,bubblePos=new Float32Array(bubbleCount*3);
+  for(var bi=0;bi<bubbleCount;bi++){
+    var bs=spots[bi%spots.length];
+    var bx=bs.x+(R()-.5)*22,bz=bs.z+(R()-.5)*22;
+    var by=lerp(Math.max(seabedY(bx,bz)+.3,.6),WATER_Y-.4,R());
+    marine.bubbleData.push({x:bx,y:by,z:bz,speed:.55+R()*.95,phase:R()*9});
+    bubblePos[bi*3]=bx; bubblePos[bi*3+1]=by; bubblePos[bi*3+2]=bz;
+  }
+  var bubbleGeo=new THREE.BufferGeometry();
+  bubbleGeo.setAttribute("position",new THREE.BufferAttribute(bubblePos,3));
+  marine.bubbles=new THREE.Points(bubbleGeo,new THREE.PointsMaterial({
+    color:0xd8f2fb,size:.11,transparent:true,opacity:.6,depthWrite:false}));
+  marine.bubbles.frustumCulled=false; scene.add(marine.bubbles);
+  /* --- gulls --- */
+  var gullCount=11;
+  var gullMat=new THREE.MeshStandardMaterial({color:0xf2f0ea,roughness:.8,
+    side:THREE.DoubleSide});
+  marine.gullBody=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,7),
+    gullMat,gullCount);
+  var wingGeoR=new THREE.BoxGeometry(.92,.03,.24); wingGeoR.translate(.46,0,-.03);
+  var wingGeoL=new THREE.BoxGeometry(.92,.03,.24); wingGeoL.translate(-.46,0,-.03);
+  marine.gullWingR=new THREE.InstancedMesh(wingGeoR,gullMat,gullCount);
+  marine.gullWingL=new THREE.InstancedMesh(wingGeoL,gullMat,gullCount);
+  [marine.gullBody,marine.gullWingR,marine.gullWingL].forEach(function(m){
+    m.frustumCulled=false; scene.add(m); });
+  for(var gi=0;gi<gullCount;gi++){
+    var gs=spots[gi%spots.length];
+    marine.gulls.push({cx:gs.x*.86,cz:gs.z*.86,radius:13+R()*18,
+      height:25+R()*13,phase:R()*Math.PI*2,speed:(.14+R()*.10)*(gi%2?-1:1),
+      flap:5.2+R()*2.2});
+  }
+  /* --- reef shark --- */
+  var shark=new THREE.Group();
+  var sharkMat=new THREE.MeshStandardMaterial({color:0x5d6d78,roughness:.48,
+    metalness:.12,envMapIntensity:.6});
+  var sharkBelly=new THREE.MeshStandardMaterial({color:0xd8dee2,roughness:.7});
+  var sbody=ellipsoid(sharkMat,.42,.46,1.55,0,0,0); sbody.castShadow=false;
+  shark.add(sbody);
+  var sbelly=ellipsoid(sharkBelly,.36,.34,1.35,0,-.18,.05);
+  sbelly.castShadow=false; shark.add(sbelly);
+  var snout=new THREE.Mesh(new THREE.ConeGeometry(.34,.85,10),sharkMat);
+  snout.rotation.x=Math.PI/2; snout.position.set(0,-.03,1.78); shark.add(snout);
+  var dorsal=new THREE.Mesh(new THREE.ConeGeometry(.30,.78,4),sharkMat);
+  dorsal.scale.set(.16,1,.72); dorsal.position.set(0,.62,-.15);
+  dorsal.rotation.x=-.28; shark.add(dorsal);
+  [-1,1].forEach(function(sd){
+    var fin=new THREE.Mesh(new THREE.ConeGeometry(.20,1.05,4),sharkMat);
+    fin.scale.set(1,.16,.55); fin.position.set(sd*.72,-.28,.62);
+    fin.rotation.z=sd*1.25; fin.rotation.y=-sd*.35; shark.add(fin);
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),
+      new THREE.MeshStandardMaterial({color:0x0c0f12,roughness:.2}));
+    eye.position.set(sd*.27,.10,1.48); shark.add(eye);
+  });
+  marine.sharkTail=new THREE.Group(); marine.sharkTail.position.set(0,0,-1.42);
+  var tailFin=new THREE.Mesh(new THREE.ConeGeometry(.52,1.05,4),sharkMat);
+  tailFin.scale.set(.13,1,.62); tailFin.position.set(0,.18,-.42);
+  tailFin.rotation.x=-.5; marine.sharkTail.add(tailFin);
+  shark.add(marine.sharkTail);
+  shark.position.set(spots[0].x,WATER_Y-1.6,spots[0].z);
+  scene.add(shark); marine.shark=shark;
+  /* --- jumping fish + fishing bobber --- */
+  var jumper=new THREE.Group();
+  var jbody=ellipsoid(new THREE.MeshStandardMaterial({color:0x9fc6d8,
+    roughness:.35,metalness:.3}),.15,.20,.52,0,0,0);
+  jbody.castShadow=false; jumper.add(jbody);
+  var jtail=new THREE.Mesh(new THREE.ConeGeometry(.30,.5,4),
+    new THREE.MeshStandardMaterial({color:0x6a94a8,roughness:.5,
+      side:THREE.DoubleSide}));
+  jtail.scale.set(.14,1,.7); jtail.position.set(0,0,-.62);
+  jtail.rotation.x=-Math.PI/2; jumper.add(jtail);
+  jumper.visible=false; scene.add(jumper); marine.jumper=jumper;
+  createFishingGear();
+  updateMarineLife(0,0);
+}
+function updateMarineLife(dt,darkness){
+  if(!marine.ready)return;
+  marine.time+=dt;
+  var t=marine.time;
+  /* fish */
+  for(var i=0;i<marine.fish.length;i++){
+    var f=marine.fish[i],ang=f.phase+t*f.speed*2.2;
+    var cx=f.spot.x+Math.cos(t*.07+f.phase)*4.5;
+    var cz=f.spot.z+Math.sin(t*.06+f.phase*1.3)*4.5;
+    var x=cx+Math.cos(ang)*f.orbit, z=cz+Math.sin(ang)*f.orbit;
+    var y=f.depth+Math.sin(t*1.4+f.phase*3)*.22;
+    var heading=Math.atan2(-Math.sin(ang)*Math.sign(f.speed),
+                           Math.cos(ang)*Math.sign(f.speed));
+    var wig=Math.sin(t*f.wig+f.phase*7);
+    _p.set(x,y,z); _e.set(0,heading,wig*.10); _q.setFromEuler(_e);
+    _s.set(.15*f.size,.20*f.size,.52*f.size);
+    _m4.compose(_p,_q,_s); marine.fishBody.setMatrixAt(i,_m4);
+    _p.set(x-Math.sin(heading)*.60*f.size,y,
+           z-Math.cos(heading)*.60*f.size);
+    _e.set(0,heading+wig*.55,0); _q.setFromEuler(_e);
+    _s.set(.05*f.size,.34*f.size,.30*f.size);
+    _m4.compose(_p,_q,_s); marine.fishTail.setMatrixAt(i,_m4);
+  }
+  marine.fishBody.instanceMatrix.needsUpdate=true;
+  marine.fishTail.instanceMatrix.needsUpdate=true;
+  /* turtles */
+  marine.turtles.forEach(function(tu){
+    var a=tu.phase+t*tu.speed*2.0;
+    var x=tu.spot.x+Math.cos(a)*tu.radius, z=tu.spot.z+Math.sin(a)*tu.radius;
+    var y=WATER_Y-.62+Math.sin(t*.32+tu.phase)*.48;
+    tu.group.position.set(x,y,z);
+    tu.group.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a));
+    tu.group.rotation.z=Math.sin(t*.8+tu.phase)*.05;
+    var flap=Math.sin(t*2.7+tu.phase)*.52;
+    tu.flippers[0].rotation.z=flap; tu.flippers[1].rotation.z=-flap;
+    tu.flippers[2].rotation.z=-flap*.7; tu.flippers[3].rotation.z=flap*.7;
+  });
+  /* jellyfish */
+  marine.jellies.forEach(function(j,idx){
+    var pulse=1+Math.sin(t*2.1+j.phase)*.16;
+    var x=j.x+Math.sin(t*j.drift+j.phase)*2.4;
+    var z=j.z+Math.cos(t*j.drift*.8+j.phase)*2.4;
+    var y=j.y+Math.sin(t*.55+j.phase)*.42;
+    _p.set(x,y,z); _q.identity(); _s.set(pulse,2-pulse,pulse);
+    _m4.compose(_p,_q,_s); marine.jellyDome.setMatrixAt(idx,_m4);
+    _p.y=y-.55; _s.set(pulse,1.15-pulse*.25,pulse);
+    _m4.compose(_p,_q,_s); marine.jellyTent.setMatrixAt(idx,_m4);
+  });
+  marine.jellyDome.instanceMatrix.needsUpdate=true;
+  marine.jellyTent.instanceMatrix.needsUpdate=true;
+  /* gulls (hidden at deep night) */
+  var gullVis=darkness<.82;
+  marine.gullBody.visible=gullVis; marine.gullWingR.visible=gullVis;
+  marine.gullWingL.visible=gullVis;
+  if(gullVis)marine.gulls.forEach(function(gu,idx){
+    var a=gu.phase+t*gu.speed*2.0;
+    var x=gu.cx+Math.cos(a)*gu.radius, z=gu.cz+Math.sin(a)*gu.radius;
+    var y=gu.height+Math.sin(t*.7+gu.phase)*1.6;
+    var heading=Math.atan2(-Math.sin(a)*Math.sign(gu.speed),
+                           Math.cos(a)*Math.sign(gu.speed));
+    var flap=Math.sin(t*gu.flap+gu.phase)*.62;
+    _p.set(x,y,z); _e.set(0,heading,Math.sign(gu.speed)*.18,"YXZ");
+    _q.setFromEuler(_e); _s.set(.13,.11,.38);
+    _m4.compose(_p,_q,_s); marine.gullBody.setMatrixAt(idx,_m4);
+    _e.set(0,heading,flap,"YXZ"); _q.setFromEuler(_e); _s.set(1,1,1);
+    _m4.compose(_p,_q,_s); marine.gullWingR.setMatrixAt(idx,_m4);
+    _e.set(0,heading,-flap,"YXZ"); _q.setFromEuler(_e); _s.set(1,1,1);
+    _m4.compose(_p,_q,_s); marine.gullWingL.setMatrixAt(idx,_m4);
+  });
+  if(gullVis){
+    marine.gullBody.instanceMatrix.needsUpdate=true;
+    marine.gullWingR.instanceMatrix.needsUpdate=true;
+    marine.gullWingL.instanceMatrix.needsUpdate=true;
+  }
+  /* bubbles */
+  if(dt>0){
+    var pos=marine.bubbles.geometry.attributes.position;
+    marine.bubbleData.forEach(function(b,idx){
+      b.y+=dt*b.speed;
+      if(b.y>WATER_Y-.18)b.y=Math.max(seabedY(b.x,b.z)+.3,.6);
+      pos.setXYZ(idx,b.x+Math.sin(t*2.2+b.phase)*.14,b.y,
+        b.z+Math.cos(t*1.8+b.phase)*.14);
+    });
+    pos.needsUpdate=true;
+  }
+  /* pearl oysters */
+  marine.oysters.forEach(function(o){
+    if(o.taken>0){ o.taken-=dt;
+      _p.copy(o.pos); _q.identity(); _s.set(0,0,0);
+    } else {
+      var glow=.42+Math.sin(t*2.4+o.phase)*.08;
+      _p.copy(o.pos); _p.y+=Math.sin(t*1.6+o.phase)*.05;
+      _e.set(0,o.phase,0); _q.setFromEuler(_e); _s.set(glow,glow*.52,glow*.78);
+      if(G.started&&!G.dead&&player.inWater&&
+         player.pos.distanceTo(o.pos)<1.9){
+        o.taken=95; G.pearls++;
+        G.oxygen=clamp(G.oxygen+30,0,100);
+        addItem("scrap",2,true); SFX.pickup(); vibrate(24);
+        burst(o.pos,0xd8f2fb,22,2.2,2.6);
+        toast(L("لقيت محار لؤلؤ! +2 خردة وشوية هوا",
+                "Pearl oyster! +2 scrap and a breath of air"),3000);
+        _s.set(0,0,0);
+      }
+    }
+    _m4.compose(_p,_q,_s); marine.oysterMesh.setMatrixAt(o.idx,_m4);
+  });
+  marine.oysterMesh.instanceMatrix.needsUpdate=true;
+  /* shark */
+  if(marine.shark){
+    marine.sharkBiteCd-=dt; marine.sharkWarnCd-=dt;
+    var sp=marine.shark.position, home=marine.spots[0];
+    var pDist=sp.distanceTo(player.pos);
+    var hunting=G.started&&!G.dead&&player.inWater&&
+      player.pos.y<WATER_Y-.65&&pDist<31;
+    var tx,tz,speed;
+    if(hunting){ tx=player.pos.x; tz=player.pos.z; speed=3.05;
+      if(pDist<17&&marine.sharkWarnCd<=0){ marine.sharkWarnCd=14;
+        toast(L("قرش قريب! اطلع عالشط أو اسبح بسرعة",
+                "Shark nearby — reach shore or swim fast"),3400);
+        SFX.at("growl",sp,.7,.62,44);
+      }
+      if(pDist<2.15&&marine.sharkBiteCd<=0){
+        marine.sharkBiteCd=5;
+        damage(12,L("القرش عضّك!","The shark bit you!"));
+        burst(player.pos.clone().add(new THREE.Vector3(0,.4,0)),
+          0xa83226,24,3,2.4);
+      }
+    } else {
+      marine.sharkAngle+=dt*.16;
+      tx=home.x+Math.cos(marine.sharkAngle)*13;
+      tz=home.z+Math.sin(marine.sharkAngle)*13;
+      speed=1.9;
+    }
+    var dx=tx-sp.x,dz=tz-sp.z,dd=Math.hypot(dx,dz)||1;
+    var wantYaw=Math.atan2(dx,dz),dy=wantYaw-marine.shark.rotation.y;
+    while(dy>Math.PI)dy-=Math.PI*2; while(dy<-Math.PI)dy+=Math.PI*2;
+    marine.shark.rotation.y+=clamp(dy,-1.15*dt,1.15*dt);
+    if(dd>1.4){
+      sp.x+=Math.sin(marine.shark.rotation.y)*speed*dt;
+      sp.z+=Math.cos(marine.shark.rotation.y)*speed*dt;
+    }
+    var targetY=hunting?clamp(player.pos.y+.25,seabedY(sp.x,sp.z)+.8,WATER_Y-.75)
+                       :WATER_Y-1.55+Math.sin(t*.5)*.35;
+    sp.y=lerp(sp.y,targetY,clamp(dt*1.6,0,1));
+    marine.shark.rotation.z=Math.sin(t*1.9)*.06;
+    if(marine.sharkTail)marine.sharkTail.rotation.y=Math.sin(t*3.4)*.42;
+  }
+  /* jumping fish near the player */
+  marine.jumpTimer-=dt;
+  if(marine.jumpT>0){
+    marine.jumpT+=dt/.72;
+    if(marine.jumpT>=1){ marine.jumpT=0; marine.jumper.visible=false;
+      if(marine.jumpTo){ burst(marine.jumpTo,0x9fd4e2,16,2.2,2.6);
+        SFX.splashAt(marine.jumpTo,.5); }
+    } else {
+      var jt=marine.jumpT;
+      marine.jumper.position.lerpVectors(marine.jumpFrom,marine.jumpTo,jt);
+      marine.jumper.position.y=WATER_Y+Math.sin(jt*Math.PI)*1.05;
+      marine.jumper.rotation.x=lerp(-.8,.8,jt);
+    }
+  } else if(marine.jumpTimer<=0){
+    marine.jumpTimer=5+R()*8;
+    if(G.started&&nearWater()){
+      var ja=R()*Math.PI*2,jd=5+R()*8;
+      var jx=player.pos.x+Math.cos(ja)*jd,jz=player.pos.z+Math.sin(ja)*jd;
+      if(heightAt(Math.floor(jx),Math.floor(jz))<=WATER_Y-.5){
+        marine.jumpFrom=new THREE.Vector3(jx,WATER_Y,jz);
+        marine.jumpTo=new THREE.Vector3(jx+Math.cos(ja)*2.4,WATER_Y,
+          jz+Math.sin(ja)*2.4);
+        marine.jumper.position.copy(marine.jumpFrom);
+        marine.jumper.rotation.y=Math.atan2(Math.cos(ja),Math.sin(ja));
+        marine.jumper.visible=true; marine.jumpT=.001;
+        burst(marine.jumpFrom,0x9fd4e2,12,1.8,2.2);
+        SFX.splashAt(marine.jumpFrom,.42);
+      }
+    }
+  }
+  updateFishing(dt);
+}
+
+/* ================= fishing: cast, wait, strike on the bite ================= */
+var fishing={state:"idle",timer:0,x:0,z:0,ox:0,oz:0,bobber:null,line:null};
+function createFishingGear(){
+  fishing.bobber=new THREE.Group();
+  var top=new THREE.Mesh(new THREE.SphereGeometry(.11,12,9),
+    new THREE.MeshStandardMaterial({color:0xe4572e,roughness:.4}));
+  top.position.y=.05; fishing.bobber.add(top);
+  var bottom=new THREE.Mesh(new THREE.SphereGeometry(.10,12,9),
+    new THREE.MeshStandardMaterial({color:0xf4efe4,roughness:.5}));
+  bottom.position.y=-.06; fishing.bobber.add(bottom);
+  fishing.bobber.visible=false; scene.add(fishing.bobber);
+  var lineGeo=new THREE.BufferGeometry();
+  lineGeo.setAttribute("position",
+    new THREE.BufferAttribute(new Float32Array(6),3));
+  fishing.line=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({
+    color:0xf0e8d8,transparent:true,opacity:.65}));
+  fishing.line.frustumCulled=false; fishing.line.visible=false;
+  scene.add(fishing.line);
+}
+function startFishing(){
+  var fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw),found=null;
+  for(var d=3;d<=7;d+=.8){
+    var x=player.pos.x+fx*d,z=player.pos.z+fz*d;
+    if(heightAt(Math.floor(x),Math.floor(z))<=WATER_Y-.35){ found={x:x,z:z}; break; }
+  }
+  if(!found){ toast(L("قرّب من المي ووجّه نظرك إلها لتصطاد",
+    "Face open water to cast"),2600); return; }
+  fishing.state="wait"; fishing.timer=1.5+Math.random()*2.8;
+  fishing.x=found.x; fishing.z=found.z;
+  fishing.ox=player.pos.x; fishing.oz=player.pos.z;
+  fishing.bobber.position.set(found.x,WATER_Y,found.z);
+  fishing.bobber.visible=true; fishing.line.visible=true;
+  G.reach=1; SFX.splashAt(fishing.bobber.position,.55);
+  burst(fishing.bobber.position,0x9fd4e2,14,1.8,2.2);
+  toast(L("رميت الطعم… استنى العوامة تغطس واضغط اليد",
+          "Cast out — strike when the bobber dips"),3400);
+}
+function endFishing(){
+  fishing.state="idle";
+  if(fishing.bobber)fishing.bobber.visible=false;
+  if(fishing.line)fishing.line.visible=false;
+}
+function reelFishing(){
+  G.reach=1;
+  if(fishing.state==="bite"){
+    var n=Math.random()<.22?2:1;
+    G.fishCaught+=n; G.fishCd=1.4;
+    addItem("fish",n,true);
+    SFX.splashAt(fishing.bobber.position,.8); SFX.pickup(); vibrate(35);
+    burst(fishing.bobber.position,0x9fd4e2,24,2.6,3.2);
+    toast(L("صدت سمكة! اطبخها على نار مخيم",
+            "Caught a fish! Cook it on a campfire")+(n>1?" ×2":""),3200);
+  } else {
+    G.fishCd=1.6;
+    toast(L("سحبت بكير… هربت السمكة","Too early — the fish slipped away"),2400);
+    SFX.splashAt(fishing.bobber.position,.45);
+  }
+  endFishing();
+}
+function updateFishing(dt){
+  if(fishing.state==="idle"||!fishing.bobber)return;
+  if(!G.started||G.dead||player.inWater||
+     Math.hypot(player.pos.x-fishing.ox,player.pos.z-fishing.oz)>5.5){
+    endFishing(); return;
+  }
+  fishing.timer-=dt;
+  var bobY=WATER_Y+Math.sin(marine.time*2.6)*.055;
+  if(fishing.state==="wait"&&fishing.timer<=0){
+    fishing.state="bite"; fishing.timer=1.15;
+    SFX.splashAt(fishing.bobber.position,.75); vibrate(45);
+    burst(fishing.bobber.position,0x9fd4e2,18,2,2.6);
+    toast(L("غطست العوامة! اضغط اليد هلق","Bobber down — strike now!"),1300);
+  } else if(fishing.state==="bite"){
+    bobY=WATER_Y-.22+Math.sin(marine.time*16)*.05;
+    if(fishing.timer<=0){
+      toast(L("راحت عليك… السمكة أكلت الطعم",
+              "Too late — the fish took the bait"),2400);
+      G.fishCd=1.4; endFishing(); return;
+    }
+  }
+  fishing.bobber.position.set(fishing.x,bobY,fishing.z);
+  var pos=fishing.line.geometry.attributes.position;
+  var hx=player.pos.x-Math.sin(player.yaw)*.45;
+  var hz=player.pos.z-Math.cos(player.yaw)*.45;
+  pos.setXYZ(0,hx,player.pos.y+player.eye-.28,hz);
+  pos.setXYZ(1,fishing.x,bobY+.08,fishing.z);
+  pos.needsUpdate=true;
 }
 
 /* ================= survivor avatars (multiplayer + bots) ================= */
@@ -4367,12 +5114,31 @@ function updatePeers(dt){
     while(dy>Math.PI)dy-=Math.PI*2; while(dy<-Math.PI)dy+=Math.PI*2;
     g.rotation.y+=dy*clamp(dt*10,0,1);
     var moved=prev.distanceTo(g.position)/Math.max(dt,.001);
-    pr.phase+=dt*clamp(moved,0,8)*1.7;
+    var vy=(g.position.y-prev.y)/Math.max(dt,.001);
+    pr.phase+=dt*(moved>.25?clamp(moved,0,8)*1.7:.9);
+    var flags=pr.flags||0, crouching=!!(flags&1), swimming=!!(flags&2);
     var sw=clamp(moved/4,0,1)*Math.sin(pr.phase)*.75;
-    pr.model.legL.rotation.x=sw; pr.model.legR.rotation.x=-sw;
-    pr.model.armL.rotation.x=-sw*.8;
+    var idle=Math.sin(pr.phase*1.15)*.045;
+    var legL=sw,legR=-sw,armL=-sw*.8+idle,armR=sw*.8-idle;
+    if(crouching){ legL=.72+sw*.35; legR=-.48-sw*.35;
+      armL=-.42-sw*.4; armR=-.42+sw*.4; }
+    if(swimming){
+      var stroke=Math.sin(pr.phase*2.1)*1.15;
+      armL=stroke; armR=-stroke;
+      legL=Math.sin(pr.phase*3.1)*.42; legR=-legL;
+    } else if(vy>1.6){ legL=.55; legR=-.28; armL=-.9; armR=-.55; }
+    else if(vy<-2.2){ legL=.30; legR=.18; armL=-1.25; armR=-1.05; }
+    var blend=clamp(dt*13,0,1);
+    pr.model.legL.rotation.x=lerp(pr.model.legL.rotation.x,legL,blend);
+    pr.model.legR.rotation.x=lerp(pr.model.legR.rotation.x,legR,blend);
+    pr.model.armL.rotation.x=lerp(pr.model.armL.rotation.x,armL,blend);
     pr.swing=Math.max(0,pr.swing-dt*3.2);
-    pr.model.armR.rotation.x=sw*.8-Math.sin(pr.swing*Math.PI)*1.9;
+    pr.model.armR.rotation.x=lerp(pr.model.armR.rotation.x,
+      armR-Math.sin(pr.swing*Math.PI)*1.9,blend);
+    g.rotation.x=lerp(g.rotation.x,swimming?1.02:crouching?.24:0,clamp(dt*7,0,1));
+    g.scale.y=lerp(g.scale.y,crouching?.84:1,clamp(dt*9,0,1));
+    if(pr.model.head)pr.model.head.rotation.x=lerp(
+      pr.model.head.rotation.x,clamp(-(pr.pitch||0),-.7,.7),clamp(dt*8,0,1));
   });
 }
 function updateBot(pr,dt){
@@ -4615,6 +5381,8 @@ function nearWater(){
 }
 function interact(){
   if(G.dead||!G.started||G.paused)return;
+  if(fishing.state!=="idle"){ reelFishing(); return; }
+  G.reach=1;
   if(G.swing<=0)G.swing=.7;
   var target=nearestTarget();
   /* door open / close */
@@ -4650,23 +5418,23 @@ function interact(){
     if(bt===5||bt===23||bt===3){ toast(bt===5?
       "لتطوير هالجدار بدك حجرتين (زر اليد)":"لتطوير هالجدار بدك معدن (زر اليد)",2600); return; }
   }
-  /* drink / fish */
-  if(nearWater()){
-    if(G.water<72){ G.water=clamp(G.water+52,0,100); SFX.splash();
-      toast("شربت مي — العطش راح"); return; }
-    if(!inv.spear){ toast("اصنع رمح لتصطاد سمك من هون (زر المطرقة)",2800); return; }
-    if(G.fishCd>0){ toast("استنى السمك يقرّب…"); return; }
-    G.fishCd=2.6; SFX.splash();
-    burst(player.pos.clone().add(new THREE.Vector3(
-      -Math.sin(player.yaw)*2,-.4,-Math.cos(player.yaw)*2)),0x9fd4e2,18,2.4,3);
-    if(Math.random()<.72){ addItem("fish",1); toast("صدت سمكة! اطبخها على نار مخيم"); }
-    else toast("هربت السمكة… جرّب مرة تانية");
+  /* drink / fish: crouch + hand always drinks; otherwise the spear casts */
+  if(nearWater()&&!player.inWater){
+    if(player.crouch||G.water<45||!inv.spear){
+      if(G.water<88){ G.water=clamp(G.water+52,0,100); SFX.splash();
+        toast(L("شربت مي — العطش راح","You drink — thirst fades")); return; }
+      if(!inv.spear){ toast(L("اصنع رمح لتصطاد سمك من هون (زر المطرقة)",
+        "Craft a spear to fish here"),2800); return; }
+    }
+    if(G.fishCd>0){ toast(L("استنى السمك يقرّب…","Wait for the fish…")); return; }
+    startFishing();
     return;
   }
   toast("زر اليد: اشرب واصطد عند المي، اطبخ عند النار، افتح الباب، طوّر الجدار",3200);
 }
 function eat(){
   if(G.dead||!G.started)return;
+  G.reach=1;
   if(G.hp<55&&inv.bandage>0){ inv.bandage--; G.hp=clamp(G.hp+38,0,100);
     toast("استعملت ضمادة +38 صحة"); }
   else if(inv.cookedMeat>0){ inv.cookedMeat--;
@@ -4837,8 +5605,8 @@ function drawMap(){
   g.fillStyle="#f0d49a"; g.font="bold 20px Tahoma, Arial";
   g.fillText("N",S/2,26);
   el("mapLegend").textContent=L(
-    "السهم الذهبي هو انت. الشمال لفوق. النقاط: المدينة، المصنع، القاعدة، الشط، البحيرة.",
-    "The gold arrow is you. North is up. Markers: town, factory, base, beach, lake.");
+    "السهم الذهبي هو انت. الشمال لفوق. النقاط: المدينة، المصنع، القاعدة، الشط، البحيرة، الشعاب.",
+    "The gold arrow is you. North is up. Markers: town, factory, base, beach, lake, reef.");
 }
 function openMap(){ drawMap(); el("mapScreen").classList.remove("hidden"); G.paused=true;
   if(document.exitPointerLock)document.exitPointerLock(); }
@@ -4858,7 +5626,9 @@ var QUESTS=[
   done:function(){return G.scrapGot>=12;}, reward:function(){addItem("metal",3,true);}},
  {text:function(){return L("اصمد لليوم التاني — الذئاب بتيجي بالليل","Survive to day two — wolves come at night");},
   done:function(){return G.day>=2;}, reward:function(){addItem("bandage",1,true);}},
- {text:function(){return L("استكشف الجزيرة: المدينة، المصنع، والقاعدة العسكرية. اصمد أطول ما فيك!","Explore the island: town, factory and military base. Survive as long as you can!");},
+ {text:function(){return L("اغوص عند الشعاب واجمع محار لؤلؤ (","Dive at the reef and gather pearl oysters (")+Math.min(G.pearls,3)+"/3) — "+L("انتبه من القرش","watch for the shark");},
+  done:function(){return G.pearls>=3;}, reward:function(){addItem("metal",3,true);}},
+ {text:function(){return L("استكشف الجزيرة والبحر: المدينة، المصنع، القاعدة، والشعاب. اصمد أطول ما فيك!","Explore island and sea: town, factory, base and reef. Survive as long as you can!");},
   done:function(){return false;}, reward:function(){}}
 ];
 function updateQuest(){ var q=QUESTS[G.questIdx];
@@ -5106,7 +5876,8 @@ function updateEnvironment(dt){
       if(wolves<want){ var ang=Math.random()*Math.PI*2,d=26+Math.random()*14;
         var wx=clamp(player.pos.x+Math.cos(ang)*d,-HALF+4,HALF-4),
             wz=clamp(player.pos.z+Math.sin(ang)*d,-HALF+4,HALF-4);
-        if(groundY(wx,wz)>WATER_Y){ spawnAnimal("wolf",wx,wz); SFX.growl();
+        if(groundY(wx,wz)>WATER_Y){ spawnAnimal("wolf",wx,wz);
+          SFX.at("howl",new THREE.Vector3(wx,groundY(wx,wz)+1,wz),.95,.9,70);
           toast("سمعت عواء… الذئاب قربت!",2800); } }
       if(Math.random()<.2&&animals.filter(function(x){return x.kind==="boar";}).length<6){
         var bx=(Math.random()-.5)*300,bz=(Math.random()-.5)*300;
@@ -5487,6 +6258,7 @@ function frame(now){
       updateHUD(dt);
     }
     updateEnvironment((G.paused||G.rotatePause)?0:dt);
+    updateMarineLife((G.paused||G.rotatePause)?0:dt,darkness);
     updateParticles(dt);
     cullTimer-=dt; if(cullTimer<=0){ cullTimer=.45; cullChunks(); }
     shadowTick++;
@@ -5581,7 +6353,7 @@ function initWorld(){
     {weight:7,label:function(){return t("preparingIsland");},run:function(done){
       addGrassAndRocks(); scatterProps(); finalizeProps(); done(); }},
     {weight:3,label:function(){return t("preparingGame");},run:function(done){
-      addLandmarks(); addCabins(); scatterAnimals(); done(); }},
+      addLandmarks(); addCabins(); scatterAnimals(); createMarineLife(); done(); }},
     {weight:2,label:function(){return t("preparingGame");},run:function(done){
       buildHotbar(); buildCompass(); buildCompassMarks(); updateViewmodel(); fitViewmodel(); bindInput();
       if(storedPrefs&&storedPrefs.set){ G.quality=SET.quality; applySettings(); }
@@ -5614,7 +6386,8 @@ function initWorld(){
           programs:i.programs?i.programs.length:0,quality:G.quality,
           dynStep:dynStep,pixelRatio:renderer.getPixelRatio()}; },
         player:player,G:G,SET:SET,PROFILE:PROFILE,WORLD:WORLD,applyQuality:applyQuality,renderer:renderer,
-        scene:scene,camera:camera,cabinSpots:cabinSpots,groundY:groundY};
+        scene:scene,camera:camera,cabinSpots:cabinSpots,groundY:groundY,
+        marine:marine,fishing:fishing,animals:animals,version:GAME_VERSION};
       try{
         var shot=new URLSearchParams(location.search).get("shot");
         if(shot)applyShotView(shot);
@@ -5666,10 +6439,24 @@ function mqttPublish(kind,obj){
   ws.send(mqttPacket(3,0,payload));
 }
 function r2(v){ return Math.round(v*100)/100; }
+var MAX_PLAYERS=3; /* official co-op size from the design book */
+function remotePeerCount(){
+  return Object.keys(peers).filter(function(id){return !peers[id].bot;}).length;
+}
 function electHost(){
   var ids=[net.id];
   Object.keys(peers).forEach(function(id){ if(!peers[id].bot)ids.push(id); });
   ids.sort();
+  if(net.online&&ids.length>MAX_PLAYERS){
+    if(ids.indexOf(net.id)>=MAX_PLAYERS){
+      toast(L("الغرفة مليانة — الحد ٣ لاعبين","Room full — 3 players max"),4200);
+      disconnectNet(); return;
+    }
+    ids.slice(MAX_PLAYERS).forEach(function(id){
+      if(peers[id]){ scene.remove(peers[id].model.group); delete peers[id]; }
+    });
+    ids=ids.slice(0,MAX_PLAYERS);
+  }
   var wasHost=net.isHost;
   net.hostId=ids[0]; net.isHost=net.hostId===net.id;
   if(net.online&&net.isHost&&!wasHost&&net.everConnected){
@@ -5770,6 +6557,17 @@ function handleMqtt(type,body){
   var msg; try{ msg=JSON.parse(new TextDecoder().decode(body.slice(2+tlen))); }catch(e){ return; }
   if(!Array.isArray(msg)||msg[0]===net.id)return;
   var from=msg[0];
+  if(kind==="full"){
+    if(msg[1]===net.id){
+      toast(L("الغرفة مليانة — الحد ٣ لاعبين","Room full — 3 players max"),4200);
+      disconnectNet();
+    }
+    return;
+  }
+  if(!peers[from]&&remotePeerCount()>=MAX_PLAYERS-1){
+    if(kind==="h"&&net.isHost)mqttPublish("full",[net.id,from]);
+    return; /* a fourth player never enters the world state */
+  }
   if(kind==="h"){
     var isNew=!peers[from];
     ensurePeer(from,msg[1],false,msg[2]||null);
@@ -5790,12 +6588,20 @@ function handleMqtt(type,body){
     pr.snaps.push({t:performance.now(),
       pos:new THREE.Vector3(msg[1],msg[2],msg[3]),yaw:msg[4]});
     if(pr.snaps.length>14)pr.snaps.shift();
+    pr.pitch=msg[5]||0; pr.flags=msg[7]||0;
     if(msg[6])pr.swing=1;
   }
   else if(kind==="e"){
     applyEdit(msg[1],msg[2],msg[3],msg[4],true);
     editsLog.push([msg[1],msg[2],msg[3],msg[4]]);
     var pr2=peers[from]; if(pr2){ pr2.swing=1; pr2.lastSeen=performance.now(); }
+    var nowMs=performance.now();
+    if(nowMs-(handleMqtt._editSfx||0)>260){
+      handleMqtt._editSfx=nowMs;
+      var editPos=new THREE.Vector3(msg[1]+.5,msg[2]+.5,msg[3]+.5);
+      if(editPos.distanceTo(player.pos)<34)
+        SFX.at(msg[4]===0?"chop2":"place_wood",editPos,.65,1,38);
+    }
   }
   else if(kind==="s"){
     if(msg[1]!==net.id)return;
@@ -5840,7 +6646,8 @@ net.tick=function(dt){
     posTimer=moved?.1:.55; /* 10Hz moving, ~2Hz idle */
     mqttPublish("p",[net.id,r2(p.x),r2(p.y),r2(p.z),
       Math.round((Math.atan2(-Math.sin(player.yaw),-Math.cos(player.yaw)))*1000)/1000,
-      r2(player.pitch),miningNow?1:0]);
+      r2(player.pitch),miningNow?1:0,
+      (player.crouch?1:0)|(player.inWater?2:0)|(player.sprint?4:0)]);
     lastSentPos=p.clone();
   }
   if(net.isHost&&hostTimer<=0){ hostTimer=2;
@@ -5921,7 +6728,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.010", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.011", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
@@ -5931,7 +6738,8 @@ function serializeSave(){
     day:G.day, time:G.time, set:Object.assign({},SET), quality:G.quality||SET.quality,
     profile:Object.assign({},PROFILE), world:Object.assign({},WORLD),
     kills:G.kills, placed:G.placed, wood:G.wood, stoneGot:G.stoneGot,
-    scrapGot:G.scrapGot, questIdx:G.questIdx,
+    scrapGot:G.scrapGot, questIdx:G.questIdx, pearls:G.pearls,
+    fishCaught:G.fishCaught,
     name:PROFILE.name, room:wantOnline?net.room:"", started:true };
 }
 function saveGame(){
@@ -5957,6 +6765,7 @@ function applySaveData(s){
   G.day=s.day||1; G.time=s.time==null?.34:s.time; G.kills=s.kills||0;
   G.placed=s.placed||0; G.wood=s.wood||0; G.stoneGot=s.stoneGot||0;
   G.scrapGot=s.scrapGot||0; G.questIdx=s.questIdx||0; G.dead=false;
+  G.pearls=s.pearls||0; G.fishCaught=s.fishCaught||0;
   G.quality=s.quality||SET.quality; SET.quality=G.quality;
   if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
   if(s.yaw!=null)player.yaw=s.yaw;
@@ -6062,7 +6871,7 @@ function applyShotView(kind){
 /* ================= premium menu / settings wiring ================= */
 var I18N={
 ar:{tagline:"جزيرة بقاء قاسية — ابنِ، اصطد، واصمد",newGame:"لعبة جديدة",newGameSub:"عالم جديد على جزيرتك",
-continue:"تابع",noSave:"لا يوجد عالم محفوظ بعد",multiplayer:"اللعب الجماعي",multiSub:"أنشئ غرفة أو ادخل غرفة صديق",
+continue:"تابع",noSave:"لا يوجد عالم محفوظ بعد",multiplayer:"اللعب الجماعي",multiSub:"تعاوني ٢–٣ لاعبين بكود غرفة",
 joinFriend:"انضم لصديق",joinSub:"أدخل كود الغرفة مباشرة",settings:"الإعدادات",settingsSub:"الرسومات والتحكم والصوت",
 customize:"تخصيص الشخصية",customizeSub:"الاسم والملابس والمظهر",exit:"خروج",exitSub:"إغلاق اللعبة",
 landscapeHint:"دوّر موبايلك بالعرض — اللعبة أحلى وأسهل هيك",currentWorld:"العالم الحالي",survivalDay:"يوم البقاء",
@@ -6129,7 +6938,7 @@ noSaveExport:"ما في حفظ لتصديره بعد",reportCopied:"اننسخ �
 guestLocal:"ضيف محلي",playerId:"رقم اللاعب",version:"النسخة",you:"انت",bot:"بوت",host:"المضيف",
 islandReady:"الجزيرة جاهزة",aaRestart:"تنعيم الحواف بينطبق عند إعادة التشغيل",rotateLandscape:"إذا ما دارت الشاشة، دوّر الموبايل بإيدك"},
 en:{tagline:"A harsh survival island — build, hunt, endure",newGame:"New Game",newGameSub:"Start a fresh island world",
-continue:"Continue",noSave:"No saved world yet",multiplayer:"Multiplayer",multiSub:"Create a room or join a friend",
+continue:"Continue",noSave:"No saved world yet",multiplayer:"Multiplayer",multiSub:"2–3 player co-op with a room code",
 joinFriend:"Join Friend",joinSub:"Enter a room code directly",settings:"Settings",settingsSub:"Graphics, controls and audio",
 customize:"Customize Character",customizeSub:"Name, clothing and appearance",exit:"Exit Game",exitSub:"Close the game",
 landscapeHint:"Rotate your phone to landscape for the best view",currentWorld:"Current world",survivalDay:"Survival day",
@@ -6200,11 +7009,17 @@ var LOAD_TIPS={
 ar:["نصيحة: اجمع الخشب والحجر قبل الغروب، وابنِ نار مخيم تحميك من برد الليل.",
 "نصيحة: البراميل والصناديق بالمدينة والمصنع فيها خردة وموارد نادرة.",
 "نصيحة: اشرب من البحيرات بزر اليد، واصطد السمك بالرمح قبل ما يعطش جسمك.",
-"نصيحة: طوّر جدرانك للمعدن إذا بدك قاعدة تصمد ضد الذئاب واللاعبين."],
+"نصيحة: طوّر جدرانك للمعدن إذا بدك قاعدة تصمد ضد الذئاب واللاعبين.",
+"نصيحة: اغوص عند الشعاب لمحار اللؤلؤ، بس انتبه — القرش بيحرس المي العميقة.",
+"نصيحة: الحيوانات بتنتبه لصوتك؛ انحني واقترب بهدوء إذا بدك تصطادها.",
+"نصيحة: وقت تصطاد، استنى العوامة تغطس واضغط زر اليد فوراً."],
 en:["Tip: Gather wood and stone before dusk, then build a campfire against the cold night.",
 "Tip: Barrels and crates in town and the factory hold scrap and rare resources.",
 "Tip: Drink from lakes with the hand button and spear fish before thirst takes hold.",
-"Tip: Upgrade walls to metal if you want a base that survives wolves and players."]};
+"Tip: Upgrade walls to metal if you want a base that survives wolves and players.",
+"Tip: Dive at the reef for pearl oysters — but a shark guards the deep water.",
+"Tip: Animals notice your noise; crouch and approach slowly to hunt them.",
+"Tip: When fishing, strike the moment the bobber dips."]};
 function t(key){
   if(typeof I18N==="undefined")return key;
   var lang=SET.language==="en"?"en":"ar";
