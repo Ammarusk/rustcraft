@@ -54,7 +54,7 @@
   #waterFill { background:linear-gradient(90deg,#2e7ab8,#5fc4e8); }
   #stamFill { background:linear-gradient(90deg,#c9a227,#f2d13c); }
   .vnum { font-size:12.5px; font-weight:800; width:30px; text-align:right; font-variant-numeric:tabular-nums; }
-  #pauseBtn { position:absolute; top:calc(122px + env(safe-area-inset-top,0px)); left:10px; width:44px; height:44px; }
+  #pauseBtn { position:absolute; top:calc(146px + env(safe-area-inset-top,0px)); left:10px; width:44px; height:44px; }
   /* crosshair */
   #cross { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:22px; height:22px; opacity:.92; }
   #cross:before, #cross:after { content:""; position:absolute; background:#fff; box-shadow:0 0 3px #000; }
@@ -239,7 +239,7 @@
     #netPlate { top:calc(47px + env(safe-area-inset-top,0px)); font-size:11.5px; }
     #vitals { width:132px; padding:5px 8px; top:calc(5px + env(safe-area-inset-top,0px)); left:8px; }
     .vrow { margin:2px 0; } .vbar { height:11px; }
-    #pauseBtn { top:calc(96px + env(safe-area-inset-top,0px)); left:8px; width:38px; height:38px; }
+    #pauseBtn { top:calc(118px + env(safe-area-inset-top,0px)); left:8px; width:38px; height:38px; }
     #stats { top:calc(5px + env(safe-area-inset-top,0px)); right:8px; font-size:12.5px;
       padding:5px 9px; min-width:104px; line-height:1.45; }
     #quest { top:calc(58px + env(safe-area-inset-top,0px)); right:8px; max-width:196px;
@@ -570,6 +570,98 @@
     .settingsPage.active{animation:none}
   }
 
+  /* ===== ASHELAND Phase 1 (1.010): official UI design system =====
+     Dark charcoal/graphite, translucent panels, muted champagne accent.
+     No large-area blur (60 FPS budget); depth from borders + shadow. */
+  :root{--rc-orange:#d99a4e;--rc-orange2:#e8b26a;--rc-champagne:#d8b36a}
+  .plate{background:linear-gradient(165deg,rgba(24,28,31,.86),rgba(13,16,18,.78));
+    border:1px solid rgba(216,179,106,.28);border-radius:6px;
+    box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+  #vitals{width:170px;padding:9px 11px}
+  .vbar{height:9px;border-radius:2px;border-color:rgba(255,255,255,.16);
+    background:rgba(0,0,0,.62)}
+  .vfill{box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+  #hpFill{background:linear-gradient(90deg,#7fae3e,#a8cf62)}
+  #foodFill{background:linear-gradient(90deg,#c97a2e,#e2a24e)}
+  #waterFill{background:linear-gradient(90deg,#2e7ab8,#63b8dd)}
+  #stamFill{background:linear-gradient(90deg,#bfa13a,#e3cd6a)}
+  #oxyRow{display:none}
+  #oxyRow.show{display:flex}
+  #oxyFill{background:linear-gradient(90deg,#7fd4e8,#c8f2fb)}
+  #oxyRow.low #oxyFill{background:linear-gradient(90deg,#c0392b,#e4572e)}
+  #oxyRow.low .vnum{color:#ff9a7a}
+  #compassNeedle{background:var(--rc-champagne);box-shadow:0 0 6px rgba(216,179,106,.8)}
+  #quest b{color:var(--rc-champagne);letter-spacing:1.2px;text-transform:uppercase;font-size:11px}
+  #stats .scrap{color:var(--rc-champagne)}
+  .slot{background:linear-gradient(165deg,rgba(26,30,33,.88),rgba(12,14,16,.82));
+    border:1px solid rgba(255,255,255,.24);border-radius:5px}
+  .slot.sel{border-color:var(--rc-champagne);
+    box-shadow:0 0 0 1px rgba(216,179,106,.75),0 0 16px rgba(216,179,106,.35),0 8px 18px rgba(0,0,0,.55);
+    transform:translateY(-5px)}
+  .slot .nm{background:rgba(13,16,18,.92);border:1px solid rgba(216,179,106,.4);border-radius:4px}
+  .tbtn{border:1px solid rgba(216,179,106,.38);border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,rgba(44,50,54,.78),rgba(15,18,20,.68))}
+  .tbtn:active,.tbtn.on{background:rgba(180,128,58,.82);border-color:#f0d49a}
+  #joy{border-color:rgba(216,179,106,.4);background:rgba(15,18,20,.36)}
+  #joyKnob{background:rgba(232,220,196,.30);border-color:rgba(240,212,154,.65)}
+  #cross{filter:drop-shadow(0 0 3px rgba(0,0,0,.9))}
+  #mineFill{background:linear-gradient(90deg,#b98a44,var(--rc-champagne))}
+  #targetName{color:#f4ead2;letter-spacing:.3px}
+  .panel,.gamePanel,.settingsPanel{border-top:2px solid rgba(216,179,106,.85);
+    background:linear-gradient(165deg,rgba(27,31,34,.97),rgba(14,17,19,.97))}
+  .brand h1 span{color:#e8b26a}
+  .menuBtn:hover,.menuBtn:focus-visible{border-inline-start-color:var(--rc-champagne);
+    background:linear-gradient(90deg,rgba(216,179,106,.22),rgba(10,12,13,.34) 62%,transparent)}
+  [dir=rtl] .menuBtn:hover,[dir=rtl] .menuBtn:focus-visible{
+    background:linear-gradient(-90deg,rgba(216,179,106,.22),rgba(10,12,13,.34) 62%,transparent)}
+  .menuBtn.primary{border-inline-start-color:rgba(216,179,106,.9)}
+  .profileCard{border-top-color:rgba(216,179,106,.9)}
+  #loadBar{background:linear-gradient(90deg,#8a6428,#d8b36a,#f0d49a)}
+  .bigbtn{background:linear-gradient(180deg,#c98d42,#9a6827);border-color:#f0d49a;
+    box-shadow:0 12px 34px rgba(0,0,0,.6),0 0 22px rgba(216,179,106,.30),inset 0 1px 0 rgba(255,255,255,.35)}
+  .rowbtns button.primary,.actionBtn.primary{background:linear-gradient(180deg,#c98d42,#9a6827);border-color:#f0d49a}
+  #toast{border-color:rgba(216,179,106,.55)}
+  /* inventory + crafting */
+  .craftPanel{width:min(680px,96vw)}
+  #invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:7px;margin:10px 0 6px}
+  .invCard{position:relative;background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+    border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:7px 6px 6px;text-align:center}
+  .invCard canvas{width:44px;height:44px;border-radius:4px;display:block;margin:0 auto 4px;
+    box-shadow:0 4px 10px rgba(0,0,0,.45)}
+  .invCard b{display:block;font-size:12px;line-height:1.25;color:#f2ede4}
+  .invCard small{display:block;font-size:10.5px;color:#a99f8c;font-weight:700;margin-top:1px}
+  .invCard .qty{position:absolute;top:4px;inset-inline-end:5px;background:rgba(13,16,18,.88);
+    border:1px solid rgba(216,179,106,.55);color:#f0d49a;border-radius:9px;
+    padding:0 7px;font-size:12px;font-weight:900}
+  .invEmpty{grid-column:1/-1;color:#cfc8b8;font-size:14px;font-weight:700;padding:8px}
+  #craftTabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px}
+  #craftTabs button{min-height:40px;padding:7px 16px;font-family:inherit;font-size:14px;font-weight:900;
+    color:#e8e0d2;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);
+    border-radius:5px;cursor:pointer}
+  #craftTabs button.active{color:#171310;background:linear-gradient(180deg,#e8c98a,#c9a45c);
+    border-color:#f0d49a}
+  .recipe{border-radius:6px;background:linear-gradient(165deg,rgba(255,255,255,.065),rgba(255,255,255,.02))}
+  .recipe:not(:disabled):hover{border-color:rgba(216,179,106,.65)}
+  .recipe .cost{color:var(--rc-champagne)}
+  #craftProgress{display:none;height:9px;border-radius:5px;overflow:hidden;margin:10px 0 2px;
+    background:rgba(0,0,0,.55);border:1px solid rgba(216,179,106,.4)}
+  #craftProgress.show{display:block}
+  #craftProgressFill{height:100%;width:0;background:linear-gradient(90deg,#b98a44,#f0d49a)}
+  /* map + underwater */
+  .mapPanel{width:min(620px,96vw);text-align:center}
+  #mapCanvas{width:min(540px,88vw);height:auto;aspect-ratio:1;border-radius:6px;
+    border:1px solid rgba(216,179,106,.45);box-shadow:0 16px 44px rgba(0,0,0,.6);direction:ltr}
+  #mapLegend{color:#cfc8b8;font-size:13px;font-weight:700;line-height:1.7;margin:10px 0 0}
+  #underwater{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .35s;
+    background:radial-gradient(ellipse at center,rgba(18,90,120,.34) 0%,rgba(6,48,78,.62) 100%)}
+  #underwater.show{opacity:1}
+  @media (orientation:landscape) and (max-height:520px){
+    #vitals{width:146px} .craftPanel{width:min(720px,97vw)}
+    #invGrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+    .invCard canvas{width:36px;height:36px}
+    #mapCanvas{width:min(72vh,88vw)}
+  }
+
 </style>
 </head>
 <body>
@@ -602,6 +694,10 @@
       <svg viewBox="0 0 24 24" fill="#f2d13c"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
       <div class="vbar"><div class="vfill" id="stamFill"></div></div><div class="vnum" id="stamNum">100</div>
     </div>
+    <div class="vrow" id="oxyRow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#a8e6f5" stroke-width="1.8"><circle cx="9" cy="14" r="5.5"/><circle cx="17" cy="7" r="3.4"/><circle cx="7.5" cy="12.5" r="1.4" fill="#a8e6f5" stroke="none"/></svg>
+      <div class="vbar"><div class="vfill" id="oxyFill"></div></div><div class="vnum" id="oxyNum">100</div>
+    </div>
   </div>
   <button class="tbtn" id="pauseBtn" aria-label="إيقاف مؤقت">
     <svg viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
@@ -616,6 +712,10 @@
     <button class="tbtn" id="craftBtn" aria-label="صناعة">
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M14.5 4.5l5 5M12 7l5 5-8.5 8.5a2.1 2.1 0 0 1-3-3L12 7z" fill="#fff" stroke="none"/><path d="M4 20l2.5-2.5"/></svg>
       <small id="craftLbl">Craft</small>
+    </button>
+    <button class="tbtn" id="mapBtn" aria-label="الخريطة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"><path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg>
+      <small id="mapLbl">Map</small>
     </button>
     <button class="tbtn" id="eatBtn" aria-label="كُل">
       <svg viewBox="0 0 24 24" fill="#fff"><path d="M12 7c.6-2 2.2-3.4 4.4-3.6.2 2.3-1.2 4-3.3 4.4C15.6 7.6 18 8 19.4 10c1.9 2.8.6 7.6-2 10-1.7 1.6-3.6.7-5.4.7s-3.7.9-5.4-.7C4 17.6 2.7 12.8 4.6 10 6.2 7.7 9.4 7.4 12 9V7z"/></svg>
@@ -646,6 +746,7 @@
   </div>
   <div id="hotbar"></div>
 </div>
+<div id="underwater"></div>
 <div id="dmg"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -841,13 +942,24 @@
 </div>
 
 <div class="overlay hidden" id="craftScreen" style="justify-content:center;background:rgba(5,8,7,.55)">
-  <div class="panel">
+  <div class="panel craftPanel">
     <h2 id="craftTitle">Backpack &amp; Crafting</h2>
     <p><span id="craftScrapLbl">Scrap</span>: <b id="craftScrap" style="color:#f0b429">0</b> <span id="craftScrapHelp">— from barrels, crates and metal.</span>
        <span id="equipLine"></span></p>
     <div id="invGrid"></div>
+    <div id="craftTabs"></div>
+    <div id="craftProgress"><div id="craftProgressFill"></div></div>
     <div id="recipes"></div>
     <div class="rowbtns"><button class="primary" id="craftClose">Back to game</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="mapScreen" style="justify-content:center;background:rgba(5,8,7,.62)">
+  <div class="panel mapPanel">
+    <h2 id="mapTitle">Island Map</h2>
+    <canvas id="mapCanvas" width="640" height="640"></canvas>
+    <p id="mapLegend"></p>
+    <div class="rowbtns"><button class="primary" id="mapClose">Back to game</button></div>
   </div>
 </div>
 
@@ -1075,7 +1187,7 @@ function rcReadJSON(key){ try{ var v=localStorage.getItem(key);
 function rcWriteJSON(key,value){ try{ localStorage.setItem(key,JSON.stringify(value));
   return true; }catch(e){ return false; } }
 function rcRemove(key){ try{ localStorage.removeItem(key); }catch(e){} }
-var DEFAULT_SET={res:.8,view:108,veg:.36,shadow:512,tex:1,fps:30,perfV:1,sens:1,btn:1,
+var DEFAULT_SET={res:.72,view:96,veg:.3,shadow:512,tex:1,fps:60,perfV:2,sens:1,btn:1,
   quality:"medium",aa:"auto",motion:true,joySens:1,invertY:false,vibration:true,
   hudLayout:"default",hudOpacity:1,master:.9,music:.35,env:.9,sfx:.9,muted:false,
   language:"en",fov:74,crossStyle:"cross",crossColor:"#ffffff",crossSize:22,
@@ -1089,12 +1201,18 @@ var SET=Object.assign({},DEFAULT_SET,storedPrefs.set||{});
    heavy defaults (45 FPS pacing, full resolution) once; manual changes
    afterwards are kept. Language/profile/world above only affect new
    players because saved preferences override the defaults. */
-if(storedPrefs.set&&!storedPrefs.set.perfV){
-  if(SET.quality==="low"||SET.quality==="medium"){
-    SET.res=Math.min(SET.res,.85); SET.view=Math.min(SET.view,112);
-    SET.veg=Math.min(SET.veg,.4); if(SET.fps===45)SET.fps=30;
-  }
-  SET.shadow=Math.min(SET.shadow,1024); SET.perfV=1;
+/* Phase 1: official target is a stable 60 FPS (16.67 ms). Existing
+   players are moved once to 60 FPS pacing with preset loads trimmed to
+   what mid-range Android GPUs can hold; manual changes afterwards stick. */
+if(storedPrefs.set&&(storedPrefs.set.perfV||0)<2){
+  if(SET.quality!=="ultra")SET.fps=60;
+  if(SET.quality==="low"){ SET.res=Math.min(SET.res,.58); SET.view=Math.min(SET.view,80);
+    SET.veg=Math.min(SET.veg,.16); }
+  else if(SET.quality==="medium"){ SET.res=Math.min(SET.res,.75);
+    SET.view=Math.min(SET.view,100); SET.veg=Math.min(SET.veg,.32); }
+  else if(SET.quality==="high"){ SET.res=Math.min(SET.res,.95);
+    SET.view=Math.min(SET.view,132); SET.veg=Math.min(SET.veg,.55); }
+  SET.shadow=Math.min(SET.shadow,1024); SET.perfV=2;
 }
 var PROFILE=Object.assign({},DEFAULT_PROFILE,storedPrefs.profile||{});
 var WORLD=Object.assign({},DEFAULT_WORLD,storedPrefs.world||{});
@@ -1575,7 +1693,9 @@ function applyHudLanguage(){
   set("dayLabel","اليوم","Day"); set("scrapLabel","خردة","Scrap");
   set("questLabel","هدفك","Objective"); set("craftLbl","صناعة","Craft");
   set("eatLbl","كُل","Eat"); set("interactLbl","تفاعل","Use");
-  set("sprintLbl","ركض","Sprint");
+  set("sprintLbl","ركض","Sprint"); set("mapLbl","خريطة","Map");
+  set("mapTitle","خريطة الجزيرة","Island Map");
+  set("mapClose","رجوع للعب","Back to game");
   set("craftTitle","الشنطة والصناعة","Backpack & Crafting");
   set("craftScrapLbl","عندك خردة","Scrap");
   set("craftScrapHelp","— الخردة بتطلع من البراميل والصناديق والمعدن.",
@@ -1590,7 +1710,7 @@ function applyHudLanguage(){
   set("rotateDismissBtn","كمّل بالطول","Keep portrait");
   set("updateNowBtn","حدّث هلق","Update now");
   set("updateLaterBtn","بعدين","Later");
-  [["craftBtn","صناعة","Craft"],["eatBtn","كُل","Eat"],["interactBtn","تفاعل","Use"],
+  [["craftBtn","صناعة","Craft"],["mapBtn","الخريطة","Map"],["eatBtn","كُل","Eat"],["interactBtn","تفاعل","Use"],
    ["sprintBtn","ركض","Sprint"],["pauseBtn","إيقاف مؤقت","Pause"],
    ["placeBtn","حط مكعب","Place block"],["jumpBtn","نط","Jump"],
    ["crouchBtn","انحناء","Crouch"],["mineBtn","اكسر أو اضرب","Mine / attack"]
@@ -1829,7 +1949,7 @@ function updateClouds(dt,dayF,dawnF){
 /* distant mountain islands: noise-displaced ridges, rock + snow by height */
 function makeMountain(radius,height,seed){
   var rings=13, segs=54, pos=[], col=[], idx=[];
-  var rock=new THREE.Color(0x5d6468), rock2=new THREE.Color(0x47524e),
+  var rock=new THREE.Color(0x4c565e), rock2=new THREE.Color(0x3d4a44),
       snow=new THREE.Color(0xe8eef2), green=new THREE.Color(0x44583c), tmp=new THREE.Color();
   for(var rI=0;rI<=rings;rI++){
     var t=rI/rings; /* 0 peak -> 1 shore */
@@ -1842,8 +1962,8 @@ function makeMountain(radius,height,seed){
       pos.push(Math.cos(a)*rad,y,Math.sin(a)*rad);
       var hf=clamp(y/height,0,1);
       tmp.copy(green).lerp(rock2,smooth(.12,.4,hf)).lerp(rock,smooth(.38,.68,hf));
-      tmp.lerp(snow,smooth(.8,.97,hf+(ridge-.5)*.2));
-      tmp.lerp(new THREE.Color(0x8fa8b4),.55); /* baked aerial haze */
+      tmp.lerp(snow,smooth(.88,1.0,hf+(ridge-.5)*.22));
+      tmp.lerp(new THREE.Color(0x7e97a6),.34); /* baked aerial haze */
       col.push(tmp.r,tmp.g,tmp.b);
     }
   }
@@ -3406,7 +3526,7 @@ function addCabins(){
 
 /* ================= game state ================= */
 var G={ started:false, paused:false, dead:false, time:.40, day:1, hp:100, food:100,
-  water:100, stam:100, exhausted:false, coldToast:0, fishCd:0,
+  water:100, stam:100, oxygen:100, underwater:false, exhausted:false, coldToast:0, fishCd:0,
   kills:0, placed:0, wood:0, stoneGot:0, scrapGot:0, questIdx:0, swing:0, bob:0 };
 var inv={dirt:0,stone:0,plank:12,log:0,sand:0,metal:0,glass:0,campfire:1,
          scrap:0,sulfur:0,berries:3,meat:0,bandage:0,foundation:0,wall:4,roof:0,
@@ -3720,17 +3840,21 @@ function updatePlayer(dt){
   if(wantCrouch)player.crouch=true;
   else if(player.crouch){ player.crouch=false;
     if(collides(player.pos.x,player.pos.y,player.pos.z))player.crouch=true; }
-  var sprint=(player.sprint||keys.ShiftLeft||keys.ShiftRight)&&!player.crouch&&!G.exhausted;
-  var speed=(player.crouch?2.6:sprint?7.9:5.2)*(player.inWater?.55:1);
+  var sprint=(player.sprint||keys.ShiftLeft||keys.ShiftRight)&&!G.exhausted&&
+             (!player.crouch||player.inWater);
+  var speed=player.inWater?(sprint?5.6:3.6):(player.crouch?2.6:sprint?7.9:5.2);
   var sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
   var vx=(-sin*fwd+cos*str)*speed, vz=(-cos*fwd-sin*str)*speed;
   var accel=player.onGround||player.inWater?14:3.2;
   player.vel.x=lerp(player.vel.x,vx,clamp(accel*dt,0,1));
   player.vel.z=lerp(player.vel.z,vz,clamp(accel*dt,0,1));
   if(player.inWater){
-    player.vel.y+=((input.jump||keys.Space)?26:-7)*dt;
-    player.vel.y=clamp(player.vel.y,-3.4,3.6);
-    if(Math.random()<dt*2)SFX.splash();
+    /* swim: jump = surface, crouch = dive, gentle buoyancy otherwise */
+    var dive=(input.crouch||keys.KeyC||keys.ControlLeft);
+    var vyT=(input.jump||keys.Space)?3.3:dive?-3.1:
+            (player.pos.y+player.eye<WATER_Y-.15?.55:-.25);
+    player.vel.y=lerp(player.vel.y,vyT,clamp(dt*4.5,0,1));
+    if(Math.random()<dt*1.6)SFX.splash();
   } else {
     player.vel.y-=23*dt; player.vel.y=Math.max(player.vel.y,-42);
     if((input.jump||keys.Space)&&player.onGround&&!player.crouch){
@@ -3754,6 +3878,13 @@ function updatePlayer(dt){
   player.pos.x=clamp(player.pos.x,-limit,limit);
   player.pos.z=clamp(player.pos.z,-limit,limit);
   if(player.pos.y<1){ player.pos.y=groundY(player.pos.x,player.pos.z)+.1; player.vel.y=0; }
+  /* oxygen: drains underwater (~24 s), refills fast at the surface */
+  G.underwater=player.pos.y+player.eye<WATER_Y-.05;
+  if(G.underwater&&G.started&&!G.dead){
+    G.oxygen=clamp(G.oxygen-dt*4.2,0,100);
+    if(G.oxygen<=25&&Math.random()<dt*.8)toast(L("الهوا عم يخلص! اطلع عالسطح","Air running out — surface!"),1400);
+    if(G.oxygen<=0){ G.hp-=dt*6; if(G.hp<=0)die(L("غرقت تحت المي","You drowned")); }
+  } else G.oxygen=clamp(G.oxygen+dt*30,0,100);
   /* hunger / thirst / stamina / cold */
   var exert=sprint&&len>.1;
   var needRate=WORLD.needs?difficultyRates().needs:0;
@@ -4576,32 +4707,72 @@ var RECIPES=[
 ];
 var ITEM_GLYPH={hatchet:"ف",spear:"ر",jacket:"ج",hide:"جلد",bandage:"+",
   scrap:"خ",sulfur:"ك",berries:"ت",meat:"ل",fish:"س",cookedMeat:"ل",cookedFish:"س"};
+var ITEM_CAT={log:"res",stone:"res",sand:"res",scrap:"res",sulfur:"res",hide:"res",metal:"res",
+  dirt:"build",plank:"build",foundation:"build",wall:"build",roof:"build",door:"build",
+  stairs:"build",glass:"build",campfire:"build",
+  hatchet:"tool",spear:"tool",jacket:"tool",
+  berries:"food",meat:"food",fish:"food",cookedMeat:"food",cookedFish:"food",bandage:"food"};
+function catName(c){ return {res:L("موارد","Resources"),build:L("بناء","Building"),
+  tool:L("عدة","Gear"),food:L("أكل وعلاج","Food & aid")}[c]||c; }
+function itemThumb(canvas,item){
+  if(ITEM_BLOCK[item]){ drawThumb(canvas,item); return; }
+  var g=canvas.getContext("2d"), w=canvas.width;
+  var cols={hatchet:["#5a4632","#8a97a0"],spear:["#4a3a28","#a8b4ba"],
+    jacket:["#6b4a2c","#8a6238"],hide:["#7a5636","#9a7448"],bandage:["#e8e2d4","#c0392b"],
+    scrap:["#6a6f72","#9aa2a6"],sulfur:["#c9a227","#e3cd6a"],berries:["#5a2a4a","#a03a6a"],
+    meat:["#8a3a2e","#c46a5a"],fish:["#2e6a8a","#63b8dd"],
+    cookedMeat:["#6a3423","#a85a38"],cookedFish:["#7a5a34","#c49a5a"]}[item]||["#555","#888"];
+  var gr=g.createLinearGradient(0,0,0,w); gr.addColorStop(0,cols[1]); gr.addColorStop(1,cols[0]);
+  g.fillStyle=gr; g.fillRect(0,0,w,w);
+  g.fillStyle="rgba(255,255,255,.92)"; g.font="bold "+Math.round(w*.42)+"px Tahoma, Arial";
+  g.textAlign="center"; g.textBaseline="middle";
+  g.fillText(ITEM_GLYPH[item]||"+",w/2,w/2+1);
+}
 function renderInventory(){
   var grid=el("invGrid"); if(!grid)return;
-  var owned=Object.keys(ITEM_NAME).filter(function(k){return (inv[k]||0)>0;});
-  grid.innerHTML=owned.length?owned.map(function(k){
-    return "<span>"+itemName(k)+" <b>"+inv[k]+"</b></span>"; }).join(""):
-    "<span>"+L("شنطتك فاضية — اكسر واجمع","Backpack empty — mine and gather")+"</span>";
+  var order={res:0,build:1,tool:2,food:3};
+  var owned=Object.keys(ITEM_NAME).filter(function(k){return (inv[k]||0)>0;})
+    .sort(function(a,b){ return (order[ITEM_CAT[a]]-order[ITEM_CAT[b]])||
+      itemName(a).localeCompare(itemName(b)); });
+  grid.innerHTML="";
+  if(!owned.length){ grid.innerHTML='<div class="invEmpty">'+
+    L("شنطتك فاضية — اكسر واجمع","Backpack empty — mine and gather")+"</div>"; }
+  owned.forEach(function(k){
+    var card=document.createElement("div"); card.className="invCard";
+    var c=document.createElement("canvas"); c.width=c.height=88; itemThumb(c,k);
+    var q=document.createElement("span"); q.className="qty"; q.textContent="×"+inv[k];
+    var b=document.createElement("b"); b.textContent=itemName(k);
+    var sm=document.createElement("small"); sm.textContent=catName(ITEM_CAT[k]);
+    card.appendChild(c); card.appendChild(q); card.appendChild(b); card.appendChild(sm);
+    grid.appendChild(card);
+  });
   var eq=[]; if(inv.hatchet)eq.push(itemName("hatchet"));
   if(inv.spear)eq.push(itemName("spear")); if(inv.jacket)eq.push(itemName("jacket"));
   el("equipLine").textContent=eq.length?L("مجهّز: ","Equipped: ")+eq.join(" · "):"";
 }
 function costText(cost){ return Object.keys(cost).map(function(k){
   return itemName(k)+" "+cost[k]+" ("+L("عندك ","you have ")+(inv[k]||0)+")"; }).join(" + "); }
+var craftCat="all", crafting=false;
+function recipeCat(r){ return ITEM_CAT[r.out]==="build"?"build":
+  ITEM_CAT[r.out]==="tool"?"tool":"survival"; }
 function renderRecipes(){ var box=el("recipes"); box.innerHTML="";
   el("craftScrap").textContent=inv.scrap;
   renderInventory();
+  var tabs=el("craftTabs"); tabs.innerHTML="";
+  [["all",L("الكل","All")],["build",L("بناء","Building")],
+   ["tool",L("عدة","Gear")],["survival",L("بقاء","Survival")]].forEach(function(t){
+    var tb=document.createElement("button"); tb.textContent=t[1];
+    tb.className=craftCat===t[0]?"active":"";
+    tb.addEventListener("click",function(){ craftCat=t[0]; renderRecipes(); });
+    tabs.appendChild(tb);
+  });
   RECIPES.forEach(function(r){
+    if(craftCat!=="all"&&recipeCat(r)!==craftCat)return;
     var ok=Object.keys(r.cost).every(function(k){return (inv[k]||0)>=r.cost[k];})&&
            !(r.once&&inv[r.out]>0);
     var b=document.createElement("button"); b.className="recipe"; b.disabled=!ok;
     var c=document.createElement("canvas"); c.width=c.height=84;
-    if(ITEM_BLOCK[r.out])drawThumb(c,r.out);
-    else { var g=c.getContext("2d");
-      g.fillStyle=r.out==="jacket"||r.out==="hide"?"#6b4a2c":"#7a2d18";
-      g.fillRect(0,0,84,84);
-      g.fillStyle="#fff"; g.font="bold 34px Tahoma, Arial"; g.textAlign="center";
-      g.fillText(ITEM_GLYPH[r.out]||"+",42,56); }
+    itemThumb(c,r.out);
     b.appendChild(c);
     var mid=document.createElement("span");
     mid.innerHTML="<b>"+itemName(r.out)+" ×"+r.n+
@@ -4611,14 +4782,67 @@ function renderRecipes(){ var box=el("recipes"); box.innerHTML="";
     var cost=document.createElement("span"); cost.className="cost"; cost.textContent=costText(r.cost);
     b.appendChild(cost);
     b.addEventListener("click",function(){
+      if(crafting)return; crafting=true;
       Object.keys(r.cost).forEach(function(k){ inv[k]-=r.cost[k]; });
-      addItem(r.out,r.n,true); SFX.craft(); updateViewmodel();
-      toast(L("صنعت ","Crafted ")+itemName(r.out)+" ×"+r.n);
-      renderRecipes(); refreshHotbar();
+      refreshHotbar();
+      var bar=el("craftProgress"), fill=el("craftProgressFill");
+      bar.classList.add("show"); fill.style.width="0%";
+      var dur=recipeCat(r)==="tool"?950:620, t0=performance.now();
+      (function step(){
+        var t=Math.min(1,(performance.now()-t0)/dur);
+        fill.style.width=Math.round(t*100)+"%";
+        if(t<1){ requestAnimationFrame(step); return; }
+        crafting=false; bar.classList.remove("show");
+        addItem(r.out,r.n,true); SFX.craft(); vibrate(18); updateViewmodel();
+        toast(L("صنعت ","Crafted ")+itemName(r.out)+" ×"+r.n);
+        renderRecipes(); refreshHotbar();
+      })();
     });
     box.appendChild(b);
   });
 }
+function drawMap(){
+  var cv=el("mapCanvas"); if(!cv)return;
+  var g=cv.getContext("2d"), S=cv.width, sc=S/(HALF*2);
+  g.fillStyle="#14506e"; g.fillRect(0,0,S,S);
+  for(var x=-HALF;x<HALF;x+=2)for(var z=-HALF;z<HALF;z+=2){
+    var h=heightAt(x,z), px=(x+HALF)*sc, py=(z+HALF)*sc, w=sc*2+1;
+    if(h+1<=WATER_Y) g.fillStyle=h<2?"#0e4462":"#1a6a8c";
+    else if(h<=7) g.fillStyle="#c9b183";
+    else if(h>=26) g.fillStyle="#e8eef2";
+    else if(h>=19) g.fillStyle="#6a7076";
+    else if(tempAt(x,z)<.34) g.fillStyle="#7a8a6a";
+    else g.fillStyle=moistAt(x,z)>.55?"#3d6a34":"#557a3a";
+    g.fillRect(px,py,w,w);
+  }
+  g.strokeStyle="rgba(216,179,106,.35)"; g.lineWidth=1;
+  for(var i=1;i<4;i++){ g.beginPath(); g.moveTo(S*i/4,0); g.lineTo(S*i/4,S); g.stroke();
+    g.beginPath(); g.moveTo(0,S*i/4); g.lineTo(S,S*i/4); g.stroke(); }
+  g.font="bold 17px Tahoma, Arial"; g.textAlign="center";
+  COMPASS_MARKS.forEach(function(m){
+    var px=(m.x+HALF)*sc, py=(m.z+HALF)*sc;
+    g.fillStyle=m.col; g.strokeStyle="rgba(0,0,0,.7)"; g.lineWidth=2;
+    g.beginPath(); g.arc(px,py,7,0,7); g.fill(); g.stroke();
+    g.fillStyle="#fff"; g.shadowColor="#000"; g.shadowBlur=4;
+    g.fillText(localName(m.name),px,py-13); g.shadowBlur=0;
+  });
+  /* player arrow, pointing where the camera faces (north = up) */
+  var ppx=(player.pos.x+HALF)*sc, ppy=(player.pos.z+HALF)*sc;
+  var fx=-Math.sin(player.yaw), fz=-Math.cos(player.yaw);
+  var ang=Math.atan2(fz,fx);
+  g.save(); g.translate(ppx,ppy); g.rotate(ang);
+  g.fillStyle="#f0d49a"; g.strokeStyle="#171310"; g.lineWidth=2;
+  g.beginPath(); g.moveTo(15,0); g.lineTo(-9,-8); g.lineTo(-4,0); g.lineTo(-9,8);
+  g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.fillStyle="#f0d49a"; g.font="bold 20px Tahoma, Arial";
+  g.fillText("N",S/2,26);
+  el("mapLegend").textContent=L(
+    "السهم الذهبي هو انت. الشمال لفوق. النقاط: المدينة، المصنع، القاعدة، الشط، البحيرة.",
+    "The gold arrow is you. North is up. Markers: town, factory, base, beach, lake.");
+}
+function openMap(){ drawMap(); el("mapScreen").classList.remove("hidden"); G.paused=true;
+  if(document.exitPointerLock)document.exitPointerLock(); }
+function closeMap(){ el("mapScreen").classList.add("hidden"); G.paused=false; }
 function openCraft(){ renderRecipes(); el("craftScreen").classList.remove("hidden"); G.paused=true; }
 function closeCraft(){ el("craftScreen").classList.add("hidden"); G.paused=false; }
 
@@ -4678,6 +4902,15 @@ function updateHUD(dt){
   _hudEls.water.style.width=clamp(G.water,0,100)+"%";
   _hudEls.stam.style.width=clamp(G.stam,0,100)+"%";
   _hudEls.water.style.background=G.water<25?"linear-gradient(90deg,#b03a26,#e4572e)":"";
+  var oxyRow=el("oxyRow");
+  if(oxyRow){ var showOxy=G.underwater||G.oxygen<99;
+    oxyRow.classList.toggle("show",showOxy);
+    oxyRow.classList.toggle("low",G.oxygen<30);
+    if(showOxy){ el("oxyFill").style.width=clamp(G.oxygen,0,100)+"%";
+      el("oxyNum").textContent=Math.ceil(G.oxygen); } }
+  var uw=el("underwater");
+  if(uw&&uw.classList.contains("show")!==!!G.underwater)
+    uw.classList.toggle("show",!!G.underwater);
   _hudEls.stam.style.background=G.exhausted?"linear-gradient(90deg,#b03a26,#e4572e)":"";
   _hudEls.hp.style.background=G.hp<30?"linear-gradient(90deg,#b03a26,#e4572e)":"";
   if(compassMarkEls)COMPASS_MARKS.forEach(function(m,i){
@@ -4896,13 +5129,14 @@ function detectQuality(){
   return innerWidth<700?"medium":"high";
 }
 /* SET is loaded from saved preferences near the top of the script. */
-/* Presets tuned for a stable frame rate on mid-range Mali phones:
-   30 FPS divides 60/120 Hz evenly (45 paced unevenly), resolution and
-   view distance stay inside what the GPU can hold without dips. */
+/* Official performance target: stable 60 FPS / 16.67 ms on supported
+   Android devices. Low and Medium prioritise holding 60 (lighter loads);
+   High targets 60 whenever hardware permits; Ultra is uncapped. The
+   adaptive loop below sheds load to defend 60, never a lower target. */
 var PRESETS={
-  low:   {res:.62,view:82, veg:.18,shadow:0,   tex:0,fps:30},
-  medium:{res:.8, view:108,veg:.36,shadow:512, tex:1,fps:30},
-  high:  {res:1,  view:140,veg:.6, shadow:1024,tex:1,fps:60},
+  low:   {res:.55,view:78, veg:.15,shadow:0,   tex:0,fps:60},
+  medium:{res:.72,view:96, veg:.3, shadow:512, tex:1,fps:60},
+  high:  {res:.92,view:128,veg:.5, shadow:1024,tex:1,fps:60},
   ultra: {res:1.15,view:180,veg:.85,shadow:1024,tex:2,fps:0}
 };
 /* adaptive quality state, driven by measured FPS in the frame loop:
@@ -5041,6 +5275,7 @@ function bindInput(){
     if(e.code==="KeyE"||e.code==="KeyI"){
       el("craftScreen").classList.contains("hidden")?openCraft():closeCraft(); }
     if(e.code==="KeyF")eat();
+    if(e.code==="KeyM"){ el("mapScreen").classList.contains("hidden")?openMap():closeMap(); }
     if(e.code==="KeyR")interact();
     if(e.code==="KeyQ")input.place=true;
     if(e.code==="Space")e.preventDefault();
@@ -5075,6 +5310,8 @@ function bindInput(){
     player.sprint=!player.sprint; this.classList.toggle("on",player.sprint); });
   el("eatBtn").addEventListener("click",eat);
   el("craftBtn").addEventListener("click",openCraft);
+  el("mapBtn").addEventListener("click",function(){ initAudio(); openMap(); });
+  el("mapClose").addEventListener("click",closeMap);
   el("craftClose").addEventListener("click",closeCraft);
   el("pauseBtn").addEventListener("click",function(){
     if(typeof refreshPause==="function")refreshPause();
@@ -5098,7 +5335,7 @@ function die(why){ if(G.dead)return; G.dead=true; SFX.die();
     "صمدت "+G.day+" يوم، قتلت "+G.kills+"، وبنيت "+G.placed+" مكعب. الجزيرة ما بترحم.";
   el("deathScreen").classList.remove("hidden");
 }
-function respawn(){ G.dead=false; G.hp=100; G.food=82; G.water=85; G.stam=100; G.exhausted=false;
+function respawn(){ G.dead=false; G.hp=100; G.food=82; G.water=85; G.stam=100; G.oxygen=100; G.exhausted=false;
   player.pos.copy(spawnPoint()); player.vel.set(0,0,0);
   if(G.time>.8||G.time<.24)G.time=.40;
   el("deathScreen").classList.add("hidden");
@@ -5194,13 +5431,13 @@ function frame(now){
       fpsEMA=lerp(fpsEMA,1/rawDt,.07);
       dynTimer+=rawDt; dynCooldown-=rawDt;
       if(rawDt>.05)dynSlowFrames++; /* hitch counter for this window */
-      if(dynTimer>1.2&&dynCooldown<=0){
-        var floorT=SET.fps>0?Math.min(SET.fps,30):30;
+      if(dynTimer>0.9&&dynCooldown<=0){
+        var floorT=SET.fps>0?SET.fps:60; /* defend the 60 FPS target */
         var hitching=dynSlowFrames>=3;
         dynTimer=0; dynSlowFrames=0;
-        if((fpsEMA<floorT*.88||hitching)&&dynStep<6){
+        if((fpsEMA<floorT*.92||hitching)&&dynStep<6){
           /* shed load in order: resolution, grass, shadows, view, effects */
-          dynStep++; dynCooldown=2; dynStableFor=0;
+          dynStep++; dynCooldown=1.6; dynStableFor=0;
           if(dynStep===1)dynRes=.88;
           else if(dynStep===2){ dynRes=.76; dynVeg=.7; }
           else if(dynStep===3)dynShadowCap=SET.shadow>512?512:-1;
@@ -5208,7 +5445,7 @@ function frame(now){
           else if(dynStep===5){ dynFx=false; dynVeg=.4; dynShadowCap=-1; }
           else if(dynStep===6){ dynRes=.55; dynView=.68; }
           applySettings(); cullChunks();
-        } else if(dynStep>0&&fpsEMA>floorT*1.12&&!hitching){
+        } else if(dynStep>0&&fpsEMA>floorT*.97&&!hitching){
           /* recover only after a long stable stretch, one step at a time,
              so quality never yo-yos and frame time stays flat */
           dynStableFor+=1.2;
@@ -5684,7 +5921,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.009", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.010", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
