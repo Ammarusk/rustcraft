@@ -68,8 +68,8 @@
   /* hotbar */
   #hotbar { position:absolute; left:50%; transform:translateX(-50%);
     bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-    display:flex; gap:5px; direction:ltr; pointer-events:auto; }
-  .slot { width:min(56px,8.4vw); height:min(56px,8.4vw); padding:0; position:relative; background:rgba(10,12,10,.72);
+    display:flex; gap:4px; direction:ltr; pointer-events:auto; }
+  .slot { width:min(54px,6.35vw); height:min(54px,6.35vw); padding:0; position:relative; background:rgba(10,12,10,.72);
     border:2px solid rgba(255,255,255,.30); border-radius:8px; cursor:pointer;
     box-shadow:0 6px 16px rgba(0,0,0,.5); transition:transform .12s, border-color .12s; }
   .slot canvas { width:100%; height:100%; display:block; border-radius:4px; }
@@ -105,6 +105,17 @@
     opacity:0; transition:opacity .3s; max-width:88vw; }
   #dmg { position:fixed; inset:0; pointer-events:none; z-index:6; opacity:0;
     background:radial-gradient(ellipse at center, transparent 42%, rgba(190,20,10,.55) 100%); transition:opacity .45s; }
+  /* Phase 3: storage chest */
+  .chestCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:right}
+  .chestCols h3{margin:6px 0 8px;font-size:16px;color:#f0d49a}
+  .chestList{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+  .chestItem{display:flex;align-items:center;gap:9px;width:100%;font-family:inherit;color:#f2ede4;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:8px;
+    padding:7px 9px;cursor:pointer;min-height:46px;text-align:right}
+  .chestItem canvas{width:32px;height:32px;border-radius:4px;flex:0 0 32px}
+  .chestItem b{font-size:14.5px}.chestItem span{margin-right:auto;color:#f0b429;font-weight:900}
+  .chestEmpty{color:#bdb5a2;font-size:13.5px;padding:10px 4px}
+  @media (max-width:560px){.chestCols{grid-template-columns:1fr}.chestList{max-height:26vh}}
   /* overlays */
   .overlay { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
     padding:22px 18px calc(30px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
@@ -954,6 +965,22 @@
   </div>
 </div>
 
+<div class="overlay hidden" id="chestScreen" style="justify-content:center;background:rgba(5,8,7,.55)">
+  <div class="panel craftPanel">
+    <h2 id="chestTitle">صندوق التخزين</h2>
+    <p id="chestHelp">اضغط أي غرض لنقله كاملاً بين شنطتك والصندوق.</p>
+    <div class="chestCols">
+      <div><h3 id="chestBagTitle">شنطتك</h3><div class="chestList" id="chestBag"></div></div>
+      <div><h3 id="chestBoxTitle">الصندوق</h3><div class="chestList" id="chestBox"></div></div>
+    </div>
+    <div class="rowbtns">
+      <button id="chestDepositAll">خزّن الكل</button>
+      <button id="chestTakeAll">خود الكل</button>
+      <button class="primary" id="chestClose">رجوع للعب</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay hidden" id="mapScreen" style="justify-content:center;background:rgba(5,8,7,.62)">
   <div class="panel mapPanel">
     <h2 id="mapTitle">Island Map</h2>
@@ -1749,27 +1776,33 @@ var BLOCKS={
  28:{t:30,s:30,b:30,hard:.4,drop:"plank",name:"قش",col:0x8a6e3a},
  29:{t:31,s:31,b:31,hard:1.6,drop:"stone",name:"بازلت",col:0x3c3f42},
  30:{t:5,s:5,b:5,hard:.55,drop:"door",name:"باب خشب",col:0x8a683d},
- 31:{t:5,s:5,b:5,hard:.55,drop:"door",name:"باب مفتوح",col:0x8a683d,glass:true}
+ 31:{t:5,s:5,b:5,hard:.55,drop:"door",name:"باب مفتوح",col:0x8a683d,glass:true},
+ 32:{t:5,s:5,b:5,hard:.55,drop:"chest",name:"صندوق تخزين",col:0x8a683d,prop:true},
+ 33:{t:28,s:6,b:6,hard:.45,drop:"bed",name:"فرشة نوم",col:0xa85a24,prop:true},
+ 34:{t:15,s:6,b:6,hard:.25,drop:"torch",name:"مشعل",col:0xff8a3a,prop:true}
 };
 var ITEM_BLOCK={dirt:2,stone:3,plank:5,log:6,sand:7,metal:9,glass:11,campfire:14,
-  foundation:23,wall:5,roof:24,door:30,stairs:5};
+  foundation:23,wall:5,roof:24,door:30,stairs:5,chest:32,bed:33,torch:34};
 var ITEM_NAME={dirt:"تراب",stone:"حجر",plank:"ألواح خشب",log:"جذع",sand:"رمل",metal:"معدن",
   glass:"زجاج",campfire:"نار مخيم",scrap:"خردة",sulfur:"كبريت",berries:"توت",meat:"لحم نيّ",
   bandage:"ضمادة",foundation:"أساس حجري",wall:"جدار خشب",roof:"سقف معدني",door:"باب",
   stairs:"سلالم",hide:"جلد",fish:"سمك نيّ",cookedMeat:"لحم مطبوخ",cookedFish:"سمك مطبوخ",
-  hatchet:"فأس حجرية",spear:"رمح",jacket:"جاكيت جلد"};
+  hatchet:"فأس حجرية",spear:"رمح",jacket:"جاكيت جلد",chest:"صندوق تخزين",bed:"فرشة نوم",
+  torch:"مشعل",metalHatchet:"فأس معدنية",metalSpear:"رمح معدني",metalArmor:"درع معدني"};
 var ITEM_NAME_EN={dirt:"Dirt",stone:"Stone",plank:"Wood planks",log:"Log",sand:"Sand",
   metal:"Metal",glass:"Glass",campfire:"Campfire",scrap:"Scrap",sulfur:"Sulfur",
   berries:"Berries",meat:"Raw meat",bandage:"Bandage",foundation:"Stone foundation",
   wall:"Wood wall",roof:"Metal roof",door:"Door",stairs:"Stairs",hide:"Hide",
   fish:"Raw fish",cookedMeat:"Cooked meat",cookedFish:"Cooked fish",
-  hatchet:"Stone hatchet",spear:"Spear",jacket:"Leather jacket"};
+  hatchet:"Stone hatchet",spear:"Spear",jacket:"Leather jacket",chest:"Storage chest",
+  bed:"Sleeping bed",torch:"Torch",metalHatchet:"Metal hatchet",metalSpear:"Metal spear",
+  metalArmor:"Metal armour"};
 var BLOCK_NAME_EN={1:"Grass",2:"Dirt",3:"Stone",4:"Packed gravel",5:"Wood planks",
   6:"Tree trunk",7:"Sand",8:"Leaves",9:"Rusty metal",10:"Concrete",11:"Glass",
   12:"Gravel",13:"Brick",14:"Campfire",15:"Snow",16:"Pine branches",17:"Autumn leaves",
   18:"Sandstone",19:"Mud",20:"Cactus",21:"Iron ore",22:"Sulfur ore",23:"Stone brick",
   24:"Metal roof",25:"Swamp grass",26:"Clay",27:"Ice",28:"Thatch",29:"Basalt",
-  30:"Wooden door",31:"Open door"};
+  30:"Wooden door",31:"Open door",32:"Storage chest",33:"Sleeping bed",34:"Torch"};
 var NAME_EN={"برميل خردة":"Scrap barrel","صندوق مؤونة":"Supply crate","شجيرة توت":"Berry bush",
   "ذئب":"Wolf","خنزير بري":"Boar","غزال":"Deer","أرنب":"Rabbit","دجاجة":"Chicken","دب":"Bear",
   "المدينة":"Town","المصنع":"Factory","القاعدة":"Base","الشط":"Beach","البحيرة":"Lake","الكهف":"Cave","الشعاب":"Reef"};
@@ -1790,6 +1823,14 @@ function applyHudLanguage(){
   set("craftScrapHelp","— الخردة بتطلع من البراميل والصناديق والمعدن.",
       "— from barrels, crates and metal.");
   set("craftClose","رجوع للعب","Back to game");
+  set("chestTitle","صندوق التخزين","Storage chest");
+  set("chestHelp","اضغط أي غرض لنقله كاملاً بين شنطتك والصندوق. محتوياته محفوظة مع عالمك.",
+      "Tap an item to move its whole stack. Contents save with your world.");
+  set("chestBagTitle","شنطتك","Your backpack");
+  set("chestBoxTitle","الصندوق","Chest");
+  set("chestDepositAll","خزّن الكل","Store all");
+  set("chestTakeAll","خود الكل","Take all");
+  set("chestClose","رجوع للعب","Back to game");
   set("deathTitle","مُتَّ","You died");
   set("againBtn","اصحى من جديد","Wake up again");
   set("rotateTitle","دوّر موبايلك بالعرض","Turn your phone sideways");
@@ -2440,7 +2481,7 @@ function buildChunk(cx,cz){
     cv=n?sum/n:ownTop+1; cornerCache[ck]=cv; return cv;
   }
   for(var x=x0;x<x0+CH;x++)for(var z=z0;z<z0+CH;z++)for(var y=0;y<H;y++){
-    var t=getBlock(x,y,z); if(!t||t===31||t===14)continue;
+    var t=getBlock(x,y,z); if(!t||t===31||t===14||t===32||t===33||t===34)continue;
     if((t===6||t===8||t===16||t===17||t===20)&&isTreeCell(x,y,z))continue;
     var def=BLOCKS[t], cat=chunkCat(t,def), g=cats[cat];
     var surface=!!NATURAL[t]&&y===colTop(x,z);
@@ -2448,7 +2489,7 @@ function buildChunk(cx,cz){
     for(var f=0;f<6;f++){ var face=FACES[f];
       var nx2=x+face.n[0],ny2=y+face.n[1],nz2=z+face.n[2];
       var nt=getBlock(nx2,ny2,nz2);
-      if(nt&&nt!==31&&nt!==14&&
+      if(nt&&nt!==31&&nt!==14&&nt!==32&&nt!==33&&nt!==34&&
          !((nt===6||nt===8||nt===16||nt===17||nt===20)&&isTreeCell(nx2,ny2,nz2))&&
          !(BLOCKS[nt].glass&&!def.glass))continue;
       if(def.glass&&nt===t)continue;
@@ -2650,7 +2691,7 @@ function makeCampfireGroup(x,y,z){
     var gflame2=new THREE.Sprite(gflame.material.clone());
     gflame2.material.opacity=.55;
     gflame2.scale.set(.5,.8,1); gflame2.position.y=.5; grp.add(gflame2);
-    campfireFlames.push({a:gflame,b:gflame2,phase:r()*9,grp:grp});
+    campfireFlames.push({a:gflame,b:gflame2,phase:r()*9,grp:grp,s:1});
     scene.add(grp);
     return grp;
   }
@@ -2678,7 +2719,7 @@ function makeCampfireGroup(x,y,z){
   var flame2=new THREE.Sprite(flame.material.clone());
   flame2.material.opacity=.55;
   flame2.scale.set(.5,.8,1); flame2.position.y=.5; grp.add(flame2);
-  campfireFlames.push({a:flame,b:flame2,phase:r()*9,grp:grp});
+  campfireFlames.push({a:flame,b:flame2,phase:r()*9,grp:grp,s:1});
   scene.add(grp);
   return grp;
 }
@@ -2691,9 +2732,87 @@ function syncCampfireVisual(x,y,z,on){
     delete campfireVis[key];
   }
 }
+
+/* ================= Phase 3: base props (chest / bed / torch) =================
+   Modeled objects like campfires: the voxel cell carries type, collision,
+   raycast, save edits and coop sync; the group below is only the visual. */
+var propVis={}, torches=[];
+var chestStore={}; /* "x,y,z" -> {item:count} */
+function propKey(x,y,z){ return x+","+y+","+z; }
+function makePropGroup(type,x,y,z){
+  var grp=new THREE.Group(); grp.position.set(x+.5,y,z+.5);
+  var r=mulberry(x*97+z*13+y*7+type*31);
+  function bx(w,h,d,tile,px,py,pz,ry,col){
+    var geo=new THREE.BoxGeometry(w,h,d); remapUVToTile(geo,tile,1,1);
+    var m=new THREE.Mesh(geo,atlasMat({roughness:.92,color:col||0xffffff}));
+    m.position.set(px,py,pz); if(ry)m.rotation.y=ry;
+    m.castShadow=true; m.receiveShadow=true; grp.add(m); return m;
+  }
+  if(type===32){ /* storage chest: plank body, iron bands, brass lock */
+    bx(.92,.58,.68,5,0,.3,0);
+    bx(.96,.16,.72,6,0,.66,0);
+    bx(.98,.07,.74,10,0,.5,0);
+    bx(.1,.62,.7,10,-.32,.32,0); bx(.1,.62,.7,10,.32,.32,0);
+    var lock=new THREE.Mesh(new THREE.BoxGeometry(.14,.18,.05),
+      new THREE.MeshStandardMaterial({color:0xc9a227,roughness:.32,metalness:.85,envMapIntensity:1}));
+    lock.position.set(0,.52,.37); lock.castShadow=true; grp.add(lock);
+    grp.rotation.y=(r()*4|0)*Math.PI/2;
+  } else if(type===33){ /* sleeping bed: log frame, hide mattress, pillow, blanket */
+    bx(.94,.16,1.0,6,0,.14,0);
+    [[-.4,-.42],[.4,-.42],[-.4,.42],[.4,.42]].forEach(function(o){
+      bx(.1,.3,.1,6,o[0],.08,o[1]); });
+    bx(.86,.14,.94,28,0,.3,0,0,0xd8c4a4);
+    bx(.86,.07,.58,19,0,.4,.16,0,0xb4654e);
+    bx(.6,.12,.3,28,0,.4,-.3,0,0xf0e8d8);
+    bx(.94,.5,.08,6,0,.42,-.5);
+    grp.rotation.y=(r()*4|0)*Math.PI/2;
+  } else if(type===34){ /* torch: planted pole, wrapped head, live flame */
+    var poleGeo=new THREE.CylinderGeometry(.035,.05,1.05,8);
+    remapUVToTile(poleGeo,6,1,2);
+    var pole=new THREE.Mesh(poleGeo,atlasMat({roughness:.95,color:0xa8845c}));
+    pole.position.y=.52; pole.rotation.z=.07; pole.castShadow=true; grp.add(pole);
+    var wrap=new THREE.Mesh(new THREE.CylinderGeometry(.075,.055,.24,9),
+      new THREE.MeshStandardMaterial({color:0x4a3220,roughness:1,
+        emissive:0xff5a14,emissiveIntensity:.55}));
+    wrap.position.set(-.04,1.08,0); wrap.rotation.z=.07; grp.add(wrap);
+    var fl=new THREE.Sprite(new THREE.SpriteMaterial({map:makeFlameTexture(),
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.95}));
+    fl.scale.set(.42,.62,1); fl.position.set(-.05,1.38,0); grp.add(fl);
+    var fl2=new THREE.Sprite(fl.material.clone()); fl2.material.opacity=.55;
+    fl2.scale.set(.25,.4,1); fl2.position.set(-.05,1.3,0); grp.add(fl2);
+    campfireFlames.push({a:fl,b:fl2,phase:r()*9,grp:grp,s:.5});
+  }
+  scene.add(grp);
+  return grp;
+}
+function syncPropVisual(x,y,z,type,on){
+  var key=propKey(x,y,z);
+  if(on&&!propVis[key])propVis[key]=makePropGroup(type,x,y,z);
+  if(!on&&propVis[key]){
+    scene.remove(propVis[key]);
+    campfireFlames=campfireFlames.filter(function(f){return f.grp!==propVis[key];});
+    delete propVis[key];
+  }
+  if(type===34){
+    torches=torches.filter(function(c){
+      return !(Math.floor(c.x)===x&&Math.floor(c.y)===y&&Math.floor(c.z)===z); });
+    if(on)torches.push(new THREE.Vector3(x+.45,y+1.35,z+.5));
+  }
+}
+function rebuildPropVisuals(){
+  Object.keys(propVis).forEach(function(k){ scene.remove(propVis[k]); });
+  propVis={}; torches=[];
+  campfireFlames=campfireFlames.filter(function(f){ return (f.s||1)===1; });
+  for(var x=-HALF;x<HALF;x++)for(var z=-HALF;z<HALF;z++)for(var y=0;y<H;y++){
+    var t=getBlock(x,y,z);
+    if(t===32||t===33||t===34)syncPropVisual(x,y,z,t,true);
+  }
+}
+
 function rebuildCampfireVisuals(){
   Object.keys(campfireVis).forEach(function(k){ scene.remove(campfireVis[k]); });
-  campfireVis={}; campfireFlames=[];
+  campfireVis={};
+  campfireFlames=campfireFlames.filter(function(f){ return (f.s||1)!==1; });
   campfires.forEach(function(c){
     syncCampfireVisual(Math.floor(c.x),Math.floor(c.y),Math.floor(c.z),true);
   });
@@ -3617,12 +3736,14 @@ function addCabins(){
 var G={ started:false, paused:false, dead:false, time:.40, day:1, hp:100, food:100,
   water:100, stam:100, oxygen:100, underwater:false, exhausted:false, coldToast:0, fishCd:0,
   kills:0, placed:0, wood:0, stoneGot:0, scrapGot:0, questIdx:0, swing:0, bob:0,
-  pearls:0, fishCaught:0, toolSwitch:0, reach:0 };
+  pearls:0, fishCaught:0, toolSwitch:0, reach:0, respawnBed:null, slept:0,
+  chestsPlaced:0, bedsPlaced:0 };
 var inv={dirt:0,stone:0,plank:12,log:0,sand:0,metal:0,glass:0,campfire:1,
          scrap:0,sulfur:0,berries:3,meat:0,bandage:0,foundation:0,wall:4,roof:0,
          door:0,stairs:0,hide:0,fish:0,cookedMeat:0,cookedFish:0,
-         hatchet:0,spear:0,jacket:0};
-var HOTBAR=["dirt","plank","stone","foundation","wall","roof","door","stairs","glass","metal","campfire"];
+         hatchet:0,spear:0,jacket:0,chest:0,bed:0,torch:0,
+         metalHatchet:0,metalSpear:0,metalArmor:0};
+var HOTBAR=["dirt","plank","stone","foundation","wall","roof","door","stairs","glass","metal","campfire","chest","bed","torch"];
 var selSlot=1;
 var editsLog=[]; /* for multiplayer state sync */
 var net={ online:false, room:"", name:PROFILE.name||"عمّار", id:"p"+Math.random().toString(36).slice(2,9),
@@ -3675,7 +3796,7 @@ function buildHotbar(){ var hb=el("hotbar"); hb.innerHTML="";
     var b=document.createElement("button"); b.className="slot"; b.setAttribute("aria-label",itemName(item));
     var c=document.createElement("canvas"); c.width=c.height=96; drawThumb(c,item); b.appendChild(c);
     var nm=document.createElement("span"); nm.className="nm"; nm.textContent=itemName(item); b.appendChild(nm);
-    var key=document.createElement("span"); key.className="key"; key.textContent=i<9?i+1:(i===9?"0":""); b.appendChild(key);
+    var key=document.createElement("span"); key.className="key"; key.textContent=i<9?i+1:(i===9?"0":["-","=","[","]"][i-10]||""); b.appendChild(key);
     var cnt=document.createElement("span"); cnt.className="cnt"; b.appendChild(cnt);
     b.addEventListener("pointerdown",function(ev){ ev.preventDefault(); selectSlot(i); });
     hb.appendChild(b);
@@ -3733,7 +3854,8 @@ function fitViewmodel(){ var port=camera.aspect<1; vm.position.x=port?.2:.42; vm
 var axe=new THREE.Group();
 var toolKind="";
 function buildTool(){
-  var want=inv.spear?"spear":(inv.hatchet?"hatchet":"axe");
+  var want=inv.metalSpear?"metalSpear":inv.spear?"spear":
+    (inv.metalHatchet?"metalHatchet":inv.hatchet?"hatchet":"axe");
   if(want===toolKind)return;
   toolKind=want;
   while(axe.children.length)axe.remove(axe.children[0]);
@@ -3754,12 +3876,15 @@ function buildTool(){
   }
   var thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.024,.06,3,7),skin);
   thumb.position.set(.045,-.17,.05); thumb.rotation.set(.7,0,-.7); axe.add(thumb);
-  if(want==="spear"){
+  if(want==="spear"||want==="metalSpear"){
     var shaftGeo=new THREE.CylinderGeometry(.021,.026,1.5,9);
     remapUVToTile(shaftGeo,6,1,2);
     var shaft=new THREE.Mesh(shaftGeo,atlasMat({roughness:.92,color:0xc09a70}));
     shaft.position.set(.1,.28,-.12); shaft.rotation.set(.5,0,-.32); axe.add(shaft);
-    var tip=new THREE.Mesh(new THREE.ConeGeometry(.05,.3,4),
+    var tip=new THREE.Mesh(new THREE.ConeGeometry(.05,.34,4),
+      want==="metalSpear"?
+      new THREE.MeshStandardMaterial({color:0xd6dee4,roughness:.22,metalness:.75,
+        flatShading:true,envMapIntensity:1.2}):
       new THREE.MeshStandardMaterial({color:0x9aa0a2,roughness:.5,metalness:.25,
         flatShading:true,envMapIntensity:.8}));
     tip.position.set(.34,.82,-.47); tip.rotation.set(.5,0,-.32); axe.add(tip);
@@ -3797,7 +3922,10 @@ function buildTool(){
   headShape.quadraticCurveTo(.22,-.21,.1,-.2);
   headShape.lineTo(-.05,-.14);
   headShape.quadraticCurveTo(-.115,-.06,-.1,.075);
-  var headMat=want==="hatchet"?
+  var headMat=want==="metalHatchet"?
+    new THREE.MeshStandardMaterial({color:0xc8d2da,roughness:.3,metalness:.72,
+      flatShading:true,envMapIntensity:1.15,emissive:0x23282b}):
+    want==="hatchet"?
     new THREE.MeshStandardMaterial({color:0x9aa0a2,roughness:.68,metalness:.12,
       flatShading:true,envMapIntensity:.5,emissive:0x1c1f21}):
     new THREE.MeshStandardMaterial({color:0xb4bcc0,roughness:.46,metalness:.42,
@@ -3863,6 +3991,21 @@ function heldMiniModel(item){
     piece(new THREE.BoxGeometry(.4,.4,.03),12,0,0,0);
     piece(new THREE.BoxGeometry(.44,.045,.05),6,0,.21,0);
     piece(new THREE.BoxGeometry(.44,.045,.05),6,0,-.21,0);
+  } else if(item==="chest"){
+    piece(new THREE.BoxGeometry(.42,.27,.32),5,0,-.05,0);
+    piece(new THREE.BoxGeometry(.45,.09,.35),6,0,.13,0);
+    piece(new THREE.BoxGeometry(.46,.04,.36),10,0,.05,0);
+  } else if(item==="bed"){
+    piece(new THREE.BoxGeometry(.4,.08,.46),6,0,-.12,0);
+    piece(new THREE.BoxGeometry(.37,.07,.42),28,0,-.04,0);
+    piece(new THREE.BoxGeometry(.37,.04,.24),19,0,.01,.08);
+    piece(new THREE.BoxGeometry(.26,.06,.13),28,0,.01,-.14);
+  } else if(item==="torch"){
+    var tpGeo=new THREE.CylinderGeometry(.025,.035,.44,8);
+    piece(tpGeo,6,0,-.08,0,0,0,.12);
+    var tf=new THREE.Sprite(new THREE.SpriteMaterial({map:makeFlameTexture(),
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.95}));
+    tf.scale.set(.2,.3,1); tf.position.set(-.03,.24,0); grp.add(tf);
   } else if(item==="campfire"){
     for(var j=0;j<4;j++){
       var logGeo=new THREE.CylinderGeometry(.035,.045,.4,7);
@@ -3906,7 +4049,7 @@ function collides(px,py,pz){ var r=.34, ph=player.crouch?1.28:1.79;
   for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++)for(var z=z0;z<=z1;z++){
     var b=getBlock(x,y,z);
     /* foliage (leaves/pine/autumn) and open doors never block movement */
-    if(b&&b!==31&&b!==8&&b!==16&&b!==17)return true; }
+    if(b&&b!==31&&b!==8&&b!==16&&b!==17&&b!==34)return true; }
   return false; }
 function moveAxis(axis,amt){ if(!amt)return;
   var p=player.pos, old=p[axis]; p[axis]+=amt;
@@ -3990,7 +4133,7 @@ function updatePlayer(dt){
   if(G.food<=0){ G.hp-=dt*1.5; if(G.hp<=0)die("متت من الجوع"); }
   if(G.water<=0){ G.hp-=dt*1.9; if(G.hp<=0)die("متت من العطش"); }
   G.coldToast-=dt; G.fishCd-=dt;
-  var cold=WORLD.cold&&(tempAt(player.pos.x,player.pos.z)<.34||player.pos.y>25)&&darkness>.5&&!inv.jacket;
+  var cold=WORLD.cold&&(tempAt(player.pos.x,player.pos.z)<.34||player.pos.y>25)&&darkness>.5&&!inv.jacket&&!inv.metalArmor;
   if(cold&&G.started){ var nearFire=campfires.some(function(c){
       return c.distanceTo(player.pos)<6.5; });
     if(!nearFire){ G.hp-=dt*.55; G.stam=clamp(G.stam-dt*4,0,100);
@@ -4056,7 +4199,8 @@ function updatePlayer(dt){
 }
 function damage(n,why){ if(G.dead||!G.started)return;
   n=Math.max(1,Math.round(n*difficultyRates().damage));
-  if(inv.jacket)n=Math.max(1,Math.round(n*.68)); /* leather jacket armour */
+  if(inv.metalArmor)n=Math.max(1,Math.round(n*.45)); /* Phase 3 metal armour */
+  else if(inv.jacket)n=Math.max(1,Math.round(n*.68)); /* leather jacket armour */
   G.hp-=n; SFX.hurt(); vibrate(45);
   if(SET.damageIndicators){ var d=el("dmg"); d.style.opacity=1;
     setTimeout(function(){d.style.opacity=0;},130); }
@@ -5181,11 +5325,16 @@ var mineState={key:"",prog:0}, atkCd=0, placeCd=0, miningNow=false;
 function applyEdit(x,y,z,t,fromNet){
   var key=x+","+y+","+z;
   var wasCampfire=getBlock(x,y,z)===14;
+  var wasType=getBlock(x,y,z);
   setBlock(x,y,z,t); rebuildAt(x,z);
   if(t===0&&treeByBlock[key]!=null)fellTree(trees[treeByBlock[key]],fromNet);
   else if(t===0&&leafByBlock[key]!=null)onLeafMined(trees[leafByBlock[key]]);
   if(t===14){ campfires.push(new THREE.Vector3(x+.5,y+.7,z+.5));
     syncCampfireVisual(x,y,z,true); }
+  if(t===32||t===33||t===34)syncPropVisual(x,y,z,t,true);
+  if(t===0&&(wasType===32||wasType===33||wasType===34))
+    syncPropVisual(x,y,z,wasType,false);
+  if(t===0&&wasType===32&&fromNet)delete chestStore[propKey(x,y,z)];
   if(t===0&&wasCampfire){ campfires=campfires.filter(function(c){
       return !(Math.floor(c.x)===x&&Math.floor(c.y)===y&&Math.floor(c.z)===z); });
     syncCampfireVisual(x,y,z,false); }
@@ -5214,6 +5363,14 @@ function breakBlock(hit){
   else if(hit.type===3||hit.type===4||hit.type===10||hit.type===13||hit.type===21||
           hit.type===22||hit.type===23||hit.type===29||hit.type===18)SFX.rockbreak();
   else SFX.dig();
+  if(hit.type===32){ var ck=propKey(hit.x,hit.y,hit.z), stored=chestStore[ck];
+    if(stored){ Object.keys(stored).forEach(function(k){
+      if(stored[k]>0)addItem(k,stored[k],true); });
+      delete chestStore[ck];
+      toast(L("رجعت محتويات الصندوق لشنطتك","Chest contents returned to your backpack")); } }
+  if(hit.type===33&&G.respawnBed&&G.respawnBed[0]===hit.x&&
+     G.respawnBed[1]===hit.y&&G.respawnBed[2]===hit.z){ G.respawnBed=null;
+    toast(L("انكسرت فرشتك — نقطة الصحيان رجعت للشط","Your bed broke — respawn is back at the beach")); }
   if(def.drop)addItem(def.drop,def.ore||1);
   if(def.leaf&&Math.random()>.55)addItem("berries",1);
   if(hit.type===20)addItem("berries",1);
@@ -5239,7 +5396,7 @@ function sphereT(cx,cy,cz,radius,maxDist){
   return d2<radius*radius?t:-1;
 }
 function nearestTarget(){
-  var reach=inv.spear?7.6:6.2;
+  var reach=inv.metalSpear?8.4:inv.spear?7.6:6.2;
   camera.getWorldDirection(_rayDir);
   var hit=raycastVoxel(reach), best=null,bestDist=hit?hit.dist:reach;
   for(var i=0;i<interactables.length;i++){ var it=interactables[i]; if(!it.alive)continue;
@@ -5285,7 +5442,7 @@ function updateInteraction(dt){
       var key=target.hit.x+","+target.hit.y+","+target.hit.z;
       if(mineState.key!==key)mineState={key:key,prog:0};
       var hard=BLOCKS[target.hit.type].hard;
-      mineState.prog+=dt/hard*(inv.hatchet?1.55:1); /* stone hatchet chops faster */
+      mineState.prog+=dt/hard*(inv.metalHatchet?2.3:inv.hatchet?1.55:1); /* tool tiers */
       if(Math.random()<dt*9){ burst(new THREE.Vector3(target.hit.x+.5,target.hit.y+.5,target.hit.z+.5),
         BLOCKS[target.hit.type].col,3,2,2);
         var mt=target.hit.type;
@@ -5300,7 +5457,7 @@ function updateInteraction(dt){
         else toast("هاد أساس الجزيرة، ما بينكسر"); mineState={key:"",prog:0}; }
     } else if(atkCd<=0){
       atkCd=.42;
-      var dmg=inv.spear?27:(inv.hatchet?19:14);
+      var dmg=inv.metalSpear?38:inv.spear?27:(inv.metalHatchet?26:inv.hatchet?19:14);
       if(target.kind==="animal")hitAnimal(target.a,dmg);
       else if(target.kind==="item"){ var it=target.it; it.hp-=14; hitmark();
         if(it.kind==="barrel")SFX.metal(); else if(it.kind==="crate")SFX.chop(); else SFX.dig();
@@ -5369,6 +5526,8 @@ function placeStructure(item,bx,by,bz){
   if(!cellsValid(cells))return false;
   cells.forEach(function(c){ applyEdit(c[0],c[1],c[2],c[3],false); });
   G.placed+=cells.length;
+  if(item==="chest")G.chestsPlaced++;
+  if(item==="bed")G.bedsPlaced++;
   return true;
 }
 /* Building preview boxes removed at the player's request: placement is
@@ -5385,6 +5544,27 @@ function interact(){
   G.reach=1;
   if(G.swing<=0)G.swing=.7;
   var target=nearestTarget();
+  /* Phase 3: storage chest */
+  if(target&&target.kind==="block"&&target.hit.type===32){
+    openChest(target.hit.x,target.hit.y,target.hit.z); return;
+  }
+  /* Phase 3: bed = respawn point + sleep through the night */
+  if(target&&target.kind==="block"&&target.hit.type===33){
+    G.respawnBed=[target.hit.x,target.hit.y,target.hit.z];
+    if(G.time>.62||G.time<.27){
+      if(G.time>.27)G.day++;
+      G.time=.30; G.slept++;
+      G.hp=clamp(G.hp+25,0,100); G.stam=100;
+      G.food=clamp(G.food-12,4,100); G.water=clamp(G.water-10,4,100);
+      SFX.quest(); vibrate(24);
+      toast(L("نمت بأمان… صحيت على فجر اليوم ","You slept safely… dawn of day ")+G.day+
+        L("، صحتك تحسنت"," — health restored"),3600);
+    } else {
+      toast(L("هاي فرشتك: إذا متّ بتصحى هون. ارجع بالليل لتنام",
+              "Your bed: you will wake here. Come back at night to sleep"),3200);
+    }
+    saveGame(); return;
+  }
   /* door open / close */
   if(target&&target.kind==="block"&&(target.hit.type===30||target.hit.type===31)){
     var hx=target.hit.x,hy=target.hit.y,hz=target.hit.z;
@@ -5430,7 +5610,7 @@ function interact(){
     startFishing();
     return;
   }
-  toast("زر اليد: اشرب واصطد عند المي، اطبخ عند النار، افتح الباب، طوّر الجدار",3200);
+  toast(L("زر اليد: افتح الصندوق، نام بالفرشة، اشرب واصطد عند المي، اطبخ، افتح الباب، طوّر الجدار","Hand: chest, bed, drink/fish, cook, door, upgrade"),3400);
 }
 function eat(){
   if(G.dead||!G.started)return;
@@ -5469,16 +5649,24 @@ var RECIPES=[
  {out:"hatchet",n:1,cost:{stone:3,log:2,scrap:2},once:true,desc:"فأس حجرية: كسر أسرع وضرب أقوى",descEn:"Stone hatchet: faster mining, harder hits"},
  {out:"spear",n:1,cost:{log:2,stone:2},once:true,desc:"رمح: ضرب بعيد وقوي + صيد سمك",descEn:"Spear: long reach + fishing"},
  {out:"jacket",n:1,cost:{hide:4,berries:2},once:true,desc:"جاكيت جلد: درع ضد العضّ والبرد",descEn:"Leather jacket: armour against bites and cold"},
+ {out:"chest",n:1,cost:{plank:6,scrap:2},desc:"خزّن مواردك بأمان — افتحو بزر اليد",descEn:"Store resources safely — open with the hand button"},
+ {out:"bed",n:1,cost:{plank:4,hide:3},desc:"نقطة صحيانك بقاعدتك + نوم بيعدّي الليل",descEn:"Your respawn point at base + sleep through the night"},
+ {out:"torch",n:2,cost:{log:1,sulfur:1},desc:"نور ليلي لقاعدتك وطريقك",descEn:"Night light for your base and path"},
+ {out:"metalHatchet",n:1,cost:{metal:3,log:2,scrap:4},once:true,desc:"كسر أسرع بكتير من الحجرية",descEn:"Far faster mining than stone"},
+ {out:"metalSpear",n:1,cost:{metal:2,log:3,scrap:3},once:true,desc:"ضرب أقوى ومدى أطول",descEn:"Harder hits, longer reach"},
+ {out:"metalArmor",n:1,cost:{metal:6,hide:4,scrap:4},once:true,desc:"درع كامل: ضرر أقل وبرد ما بيأثر",descEn:"Full armour: less damage, cold-proof"},
  {out:"bandage",n:1,cost:{berries:3},desc:"بتعالجك وقت الخطر (زر كُل)",descEn:"Heals you in danger (Eat button)"},
  {out:"metal",n:1,cost:{scrap:3},desc:"معدن صدئ للبناء القوي",descEn:"Rusty metal for strong building"},
  {out:"metal",n:2,cost:{sulfur:2,scrap:2},desc:"صهر كبريت وخردة — صفقة رابحة",descEn:"Smelt sulfur and scrap — a good deal"}
 ];
 var ITEM_GLYPH={hatchet:"ف",spear:"ر",jacket:"ج",hide:"جلد",bandage:"+",
+  metalHatchet:"ف",metalSpear:"ر",metalArmor:"درع",
   scrap:"خ",sulfur:"ك",berries:"ت",meat:"ل",fish:"س",cookedMeat:"ل",cookedFish:"س"};
 var ITEM_CAT={log:"res",stone:"res",sand:"res",scrap:"res",sulfur:"res",hide:"res",metal:"res",
   dirt:"build",plank:"build",foundation:"build",wall:"build",roof:"build",door:"build",
-  stairs:"build",glass:"build",campfire:"build",
+  stairs:"build",glass:"build",campfire:"build",chest:"build",bed:"build",torch:"build",
   hatchet:"tool",spear:"tool",jacket:"tool",
+  metalHatchet:"tool",metalSpear:"tool",metalArmor:"tool",
   berries:"food",meat:"food",fish:"food",cookedMeat:"food",cookedFish:"food",bandage:"food"};
 function catName(c){ return {res:L("موارد","Resources"),build:L("بناء","Building"),
   tool:L("عدة","Gear"),food:L("أكل وعلاج","Food & aid")}[c]||c; }
@@ -5487,6 +5675,8 @@ function itemThumb(canvas,item){
   var g=canvas.getContext("2d"), w=canvas.width;
   var cols={hatchet:["#5a4632","#8a97a0"],spear:["#4a3a28","#a8b4ba"],
     jacket:["#6b4a2c","#8a6238"],hide:["#7a5636","#9a7448"],bandage:["#e8e2d4","#c0392b"],
+    metalHatchet:["#3c444a","#aebac2"],metalSpear:["#3c444a","#c4d2da"],
+    metalArmor:["#4a4238","#b08a4e"],
     scrap:["#6a6f72","#9aa2a6"],sulfur:["#c9a227","#e3cd6a"],berries:["#5a2a4a","#a03a6a"],
     meat:["#8a3a2e","#c46a5a"],fish:["#2e6a8a","#63b8dd"],
     cookedMeat:["#6a3423","#a85a38"],cookedFish:["#7a5a34","#c49a5a"]}[item]||["#555","#888"];
@@ -5514,8 +5704,10 @@ function renderInventory(){
     card.appendChild(c); card.appendChild(q); card.appendChild(b); card.appendChild(sm);
     grid.appendChild(card);
   });
-  var eq=[]; if(inv.hatchet)eq.push(itemName("hatchet"));
-  if(inv.spear)eq.push(itemName("spear")); if(inv.jacket)eq.push(itemName("jacket"));
+  var eq=[];
+  if(inv.metalHatchet)eq.push(itemName("metalHatchet")); else if(inv.hatchet)eq.push(itemName("hatchet"));
+  if(inv.metalSpear)eq.push(itemName("metalSpear")); else if(inv.spear)eq.push(itemName("spear"));
+  if(inv.metalArmor)eq.push(itemName("metalArmor")); else if(inv.jacket)eq.push(itemName("jacket"));
   el("equipLine").textContent=eq.length?L("مجهّز: ","Equipped: ")+eq.join(" · "):"";
 }
 function costText(cost){ return Object.keys(cost).map(function(k){
@@ -5594,6 +5786,13 @@ function drawMap(){
     g.fillStyle="#fff"; g.shadowColor="#000"; g.shadowBlur=4;
     g.fillText(localName(m.name),px,py-13); g.shadowBlur=0;
   });
+  if(G.respawnBed&&getBlock(G.respawnBed[0],G.respawnBed[1],G.respawnBed[2])===33){
+    var bx=(G.respawnBed[0]+HALF)*sc, by=(G.respawnBed[2]+HALF)*sc;
+    g.fillStyle="#ff8a5c"; g.strokeStyle="rgba(0,0,0,.75)"; g.lineWidth=2;
+    g.beginPath(); g.arc(bx,by,8,0,7); g.fill(); g.stroke();
+    g.fillStyle="#fff"; g.shadowColor="#000"; g.shadowBlur=4;
+    g.fillText(L("قاعدتك","Your base"),bx,by-14); g.shadowBlur=0;
+  }
   /* player arrow, pointing where the camera faces (north = up) */
   var ppx=(player.pos.x+HALF)*sc, ppy=(player.pos.z+HALF)*sc;
   var fx=-Math.sin(player.yaw), fz=-Math.cos(player.yaw);
@@ -5613,6 +5812,64 @@ function openMap(){ drawMap(); el("mapScreen").classList.remove("hidden"); G.pau
 function closeMap(){ el("mapScreen").classList.add("hidden"); G.paused=false; }
 function openCraft(){ renderRecipes(); el("craftScreen").classList.remove("hidden"); G.paused=true; }
 function closeCraft(){ el("craftScreen").classList.add("hidden"); G.paused=false; }
+/* ================= Phase 3: storage chest UI ================= */
+var currentChest=null;
+var CHEST_GEAR={hatchet:1,spear:1,jacket:1,metalHatchet:1,metalSpear:1,metalArmor:1};
+function chestItems(source){
+  return Object.keys(ITEM_NAME).filter(function(k){
+    return (source[k]||0)>0&&!CHEST_GEAR[k]; });
+}
+function renderChest(){
+  if(!currentChest)return;
+  var store=chestStore[currentChest]||(chestStore[currentChest]={});
+  el("chestTitle").textContent=L("صندوق التخزين","Storage chest");
+  el("chestHelp").textContent=L("اضغط أي غرض لنقله كاملاً بين شنطتك والصندوق. محتوياته محفوظة مع عالمك.",
+    "Tap an item to move its whole stack. Contents save with your world.");
+  el("chestBagTitle").textContent=L("شنطتك","Your backpack");
+  el("chestBoxTitle").textContent=L("الصندوق","Chest");
+  el("chestDepositAll").textContent=L("خزّن الكل","Store all");
+  el("chestTakeAll").textContent=L("خود الكل","Take all");
+  el("chestClose").textContent=L("رجوع للعب","Back to game");
+  function fill(boxId,source,move){
+    var box=el(boxId); box.innerHTML="";
+    var keys=chestItems(source);
+    if(!keys.length){ box.innerHTML='<div class="chestEmpty">'+
+      L("فاضي","Empty")+"</div>"; return; }
+    keys.forEach(function(k){
+      var b=document.createElement("button"); b.className="chestItem";
+      var c=document.createElement("canvas"); c.width=c.height=64; itemThumb(c,k);
+      var nm=document.createElement("b"); nm.textContent=itemName(k);
+      var q=document.createElement("span"); q.textContent="×"+source[k];
+      b.appendChild(c); b.appendChild(nm); b.appendChild(q);
+      b.addEventListener("click",function(){ move(k); });
+      box.appendChild(b);
+    });
+  }
+  fill("chestBag",inv,function(k){
+    store[k]=(store[k]||0)+inv[k]; inv[k]=0;
+    SFX.pickup(); refreshHotbar(); renderChest(); syncChest(); saveGame();
+  });
+  fill("chestBox",store,function(k){
+    inv[k]=(inv[k]||0)+store[k]; delete store[k];
+    SFX.pickup(); refreshHotbar(); renderChest(); syncChest(); saveGame();
+  });
+}
+function syncChest(){
+  if(currentChest&&net.sendChest)
+    net.sendChest(currentChest,chestStore[currentChest]||{});
+}
+function openChest(x,y,z){
+  currentChest=propKey(x,y,z);
+  if(!chestStore[currentChest])chestStore[currentChest]={};
+  renderChest();
+  el("chestScreen").classList.remove("hidden"); G.paused=true;
+  SFX.place("wood");
+  if(document.exitPointerLock)document.exitPointerLock();
+}
+function closeChest(){
+  el("chestScreen").classList.add("hidden"); G.paused=false; currentChest=null;
+  saveGame();
+}
 
 /* ================= quests / HUD ================= */
 var QUESTS=[
@@ -5628,6 +5885,13 @@ var QUESTS=[
   done:function(){return G.day>=2;}, reward:function(){addItem("bandage",1,true);}},
  {text:function(){return L("اغوص عند الشعاب واجمع محار لؤلؤ (","Dive at the reef and gather pearl oysters (")+Math.min(G.pearls,3)+"/3) — "+L("انتبه من القرش","watch for the shark");},
   done:function(){return G.pearls>=3;}, reward:function(){addItem("metal",3,true);}},
+ {text:function(){return L("جهّز قاعدتك: حط صندوق تخزين وفرشة نوم (","Set up your base: place a chest and a bed (")+
+   Math.min(G.chestsPlaced,1)+"/1 · "+Math.min(G.bedsPlaced,1)+"/1)";},
+  done:function(){return G.chestsPlaced>=1&&G.bedsPlaced>=1;},
+  reward:function(){addItem("scrap",5,true);}},
+ {text:function(){return L("طوّر عدّتك: اصنع فأس أو رمح أو درع معدني","Upgrade your gear: craft metal hatchet, spear or armour");},
+  done:function(){return !!(inv.metalHatchet||inv.metalSpear||inv.metalArmor);},
+  reward:function(){addItem("metal",3,true);}},
  {text:function(){return L("استكشف الجزيرة والبحر: المدينة، المصنع، القاعدة، والشعاب. اصمد أطول ما فيك!","Explore island and sea: town, factory, base and reef. Survive as long as you can!");},
   done:function(){return false;}, reward:function(){}}
 ];
@@ -5824,7 +6088,7 @@ function updateEnvironment(dt){
   /* campfire lights: nearest few, flickering */
   fireSortTimer-=dt;
   if(fireSortTimer<=0){ fireSortTimer=.3;
-    sortedFires=campfires.slice().sort(function(p,q){
+    sortedFires=campfires.concat(torches).sort(function(p,q){
       return p.distanceToSquared(player.pos)-q.distanceToSquared(player.pos); }); }
   var sorted=sortedFires;
   fireLights.forEach(function(l,i){
@@ -5841,9 +6105,10 @@ function updateEnvironment(dt){
     f.a.visible=vis; f.b.visible=vis;
     if(!vis)return;
     var fl2=Math.sin(ft*11+f.phase)*.5+Math.sin(ft*23+f.phase*2)*.3;
-    f.a.scale.set(.85+fl2*.07,1.25+fl2*.16,1);
+    var fs=f.s||1;
+    f.a.scale.set((.85+fl2*.07)*fs,(1.25+fl2*.16)*fs,1);
     f.a.material.rotation=Math.sin(ft*3.1+f.phase)*.06;
-    f.b.scale.set(.5-fl2*.05,.8+fl2*.12,1);
+    f.b.scale.set((.5-fl2*.05)*fs,(.8+fl2*.12)*fs,1);
     f.b.material.rotation=-Math.sin(ft*4.3+f.phase)*.09;
   });
   updateWeather(dt);
@@ -6043,8 +6308,13 @@ function bindInput(){
     if(!G.started)return;
     if(e.code.indexOf("Digit")===0){ var n=+e.code.slice(5);
       if(n>=1&&n<=9)selectSlot(n-1); if(n===0)selectSlot(9); }
+    if(e.code==="Minus")selectSlot(10);
+    if(e.code==="Equal")selectSlot(11);
+    if(e.code==="BracketLeft")selectSlot(12);
+    if(e.code==="BracketRight")selectSlot(13);
     if(e.code==="KeyE"||e.code==="KeyI"){
-      el("craftScreen").classList.contains("hidden")?openCraft():closeCraft(); }
+      if(!el("chestScreen").classList.contains("hidden"))closeChest();
+      else el("craftScreen").classList.contains("hidden")?openCraft():closeCraft(); }
     if(e.code==="KeyF")eat();
     if(e.code==="KeyM"){ el("mapScreen").classList.contains("hidden")?openMap():closeMap(); }
     if(e.code==="KeyR")interact();
@@ -6084,6 +6354,20 @@ function bindInput(){
   el("mapBtn").addEventListener("click",function(){ initAudio(); openMap(); });
   el("mapClose").addEventListener("click",closeMap);
   el("craftClose").addEventListener("click",closeCraft);
+  el("chestClose").addEventListener("click",closeChest);
+  el("chestDepositAll").addEventListener("click",function(){
+    if(!currentChest)return;
+    var store=chestStore[currentChest]||(chestStore[currentChest]={});
+    chestItems(inv).forEach(function(k){
+      if(k==="chest")return;
+      store[k]=(store[k]||0)+inv[k]; inv[k]=0; });
+    SFX.craft(); refreshHotbar(); renderChest(); syncChest(); saveGame(); });
+  el("chestTakeAll").addEventListener("click",function(){
+    if(!currentChest)return;
+    var store=chestStore[currentChest]||{};
+    Object.keys(store).forEach(function(k){
+      inv[k]=(inv[k]||0)+store[k]; delete store[k]; });
+    SFX.craft(); refreshHotbar(); renderChest(); syncChest(); saveGame(); });
   el("pauseBtn").addEventListener("click",function(){
     if(typeof refreshPause==="function")refreshPause();
     el("pauseScreen").classList.remove("hidden"); G.paused=true;
@@ -6107,10 +6391,14 @@ function die(why){ if(G.dead)return; G.dead=true; SFX.die();
   el("deathScreen").classList.remove("hidden");
 }
 function respawn(){ G.dead=false; G.hp=100; G.food=82; G.water=85; G.stam=100; G.oxygen=100; G.exhausted=false;
-  player.pos.copy(spawnPoint()); player.vel.set(0,0,0);
+  var atBed=G.respawnBed&&getBlock(G.respawnBed[0],G.respawnBed[1],G.respawnBed[2])===33;
+  if(atBed)player.pos.set(G.respawnBed[0]+.5,G.respawnBed[1]+1.15,G.respawnBed[2]+.5);
+  else player.pos.copy(spawnPoint());
+  player.vel.set(0,0,0);
   if(G.time>.8||G.time<.24)G.time=.40;
   el("deathScreen").classList.add("hidden");
-  toast("صحيت على الشط من جديد. قاعدتك لسا مكانها");
+  toast(atBed?L("صحيت بفرشتك بقاعدتك","You wake in your bed at base"):
+    L("صحيت على الشط من جديد. قاعدتك لسا مكانها","You wake on the beach. Your base still stands"));
 }
 var rotateDismissed=false;
 function isPortraitTouch(){
@@ -6343,7 +6631,7 @@ function initWorld(){
       for(var a=6;a<9;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
     {weight:7,label:function(){return t("buildingTerrain");},run:function(done){
       for(var a=9;a<W/CH;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b);
-      refreshCampfires(); done(); }},
+      refreshCampfires(); rebuildPropVisuals(); done(); }},
     {weight:20,label:function(){return t("loadingModels");},run:function(done){
       modelProgress=function(n,total){
         stageProgress(20,n/total,t("loadingModels"),n+" / "+total); };
@@ -6387,7 +6675,8 @@ function initWorld(){
           dynStep:dynStep,pixelRatio:renderer.getPixelRatio()}; },
         player:player,G:G,SET:SET,PROFILE:PROFILE,WORLD:WORLD,applyQuality:applyQuality,renderer:renderer,
         scene:scene,camera:camera,cabinSpots:cabinSpots,groundY:groundY,
-        marine:marine,fishing:fishing,animals:animals,version:GAME_VERSION};
+        marine:marine,fishing:fishing,animals:animals,version:GAME_VERSION,
+        chestStore:chestStore,torches:torches,inv:inv};
       try{
         var shot=new URLSearchParams(location.search).get("shot");
         if(shot)applyShotView(shot);
@@ -6578,6 +6867,8 @@ function handleMqtt(type,body){
         for(var i=0;i<editsLog.length;i+=180)
           mqttPublish("s",[net.id,from,editsLog.slice(i,i+180)]);
       }
+      Object.keys(chestStore).forEach(function(k){
+        mqttPublish("c",[net.id,k,chestStore[k]]); });
       if(net.isHost)mqttPublish("t",[net.id,r2(G.time),G.day]);
     }
   }
@@ -6609,6 +6900,10 @@ function handleMqtt(type,body){
     editsLog=editsLog.concat(msg[2]);
     toast("وصل عالم الغرفة ("+msg[2].length+" تعديل)",2400);
   }
+  else if(kind==="c"){
+    chestStore[msg[1]]=msg[2]||{};
+    if(currentChest===msg[1])renderChest();
+  }
   else if(kind==="hit"){
     if(msg[1]!==net.id)return;
     var attacker=peers[from]?peers[from].name:"لاعب";
@@ -6630,6 +6925,8 @@ function handleMqtt(type,body){
 }
 net.sendEdit=function(x,y,z,t){ if(net.online)mqttPublish("e",[net.id,x,y,z,t]); };
 net.sendHit=function(to,dmg){ if(net.online)mqttPublish("hit",[net.id,to,dmg]); };
+net.sendChest=function(key,store){
+  if(net.online)mqttPublish("c",[net.id,key,store]); };
 net.tick=function(dt){
   if(!wantOnline)return;
   pingTimer-=dt;
@@ -6728,7 +7025,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.011", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.012", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
@@ -6739,7 +7036,9 @@ function serializeSave(){
     profile:Object.assign({},PROFILE), world:Object.assign({},WORLD),
     kills:G.kills, placed:G.placed, wood:G.wood, stoneGot:G.stoneGot,
     scrapGot:G.scrapGot, questIdx:G.questIdx, pearls:G.pearls,
-    fishCaught:G.fishCaught,
+    fishCaught:G.fishCaught, chestStore:chestStore,
+    respawnBed:G.respawnBed, slept:G.slept,
+    chestsPlaced:G.chestsPlaced, bedsPlaced:G.bedsPlaced,
     name:PROFILE.name, room:wantOnline?net.room:"", started:true };
 }
 function saveGame(){
@@ -6766,6 +7065,8 @@ function applySaveData(s){
   G.placed=s.placed||0; G.wood=s.wood||0; G.stoneGot=s.stoneGot||0;
   G.scrapGot=s.scrapGot||0; G.questIdx=s.questIdx||0; G.dead=false;
   G.pearls=s.pearls||0; G.fishCaught=s.fishCaught||0;
+  chestStore=s.chestStore||{}; G.respawnBed=s.respawnBed||null;
+  G.slept=s.slept||0; G.chestsPlaced=s.chestsPlaced||0; G.bedsPlaced=s.bedsPlaced||0;
   G.quality=s.quality||SET.quality; SET.quality=G.quality;
   if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
   if(s.yaw!=null)player.yaw=s.yaw;
@@ -7192,6 +7493,8 @@ function beginNewWorld(world,fromPending){
   G.hp=100; G.food=100; G.water=100; G.stam=100; G.exhausted=false; G.dead=false;
   G.day=1; G.time=WORLD.startTime; G.kills=0; G.placed=0; G.wood=0; G.stoneGot=0;
   G.scrapGot=0; G.questIdx=0; editsLog=[];
+  G.pearls=0; G.fishCaught=0; G.respawnBed=null; G.slept=0;
+  G.chestsPlaced=0; G.bedsPlaced=0; chestStore={};
   player.pos.copy(worldSpawnPoint()); player.vel.set(0,0,0);
   refreshHotbar(); updateViewmodel(); refreshMenuProfile();
   startGame({keepPosition:true});
