@@ -396,8 +396,8 @@
       <button data-quality="high">عالية</button>
       <button data-quality="ultra">ألترا</button>
     </div>
-    <div class="setrow"><span>دقة العرض</span><input type="range" id="setRes" min="50" max="220" step="5" aria-label="دقة العرض"><span class="val" id="setResVal"></span></div>
-    <div class="setrow"><span>مسافة الرؤية</span><input type="range" id="setView" min="90" max="260" step="5" aria-label="مسافة الرؤية"><span class="val" id="setViewVal"></span></div>
+    <div class="setrow"><span>دقة العرض</span><input type="range" id="setRes" min="45" max="125" step="5" aria-label="دقة العرض"><span class="val" id="setResVal"></span></div>
+    <div class="setrow"><span>مسافة الرؤية</span><input type="range" id="setView" min="70" max="230" step="5" aria-label="مسافة الرؤية"><span class="val" id="setViewVal"></span></div>
     <div class="setrow"><span>كثافة العشب</span><input type="range" id="setVeg" min="0" max="100" step="5" aria-label="كثافة العشب"><span class="val" id="setVegVal"></span></div>
     <div class="setrow"><span>الظلال</span><select id="setShadow" aria-label="جودة الظلال">
       <option value="0">بدون</option><option value="512">خفيفة</option>
@@ -410,6 +410,7 @@
       <option value="60">60</option><option value="0">بدون حد</option></select><span class="val"></span></div>
     <div class="setrow"><span>حساسية النظر</span><input type="range" id="setSens" min="40" max="220" step="10" aria-label="حساسية النظر"><span class="val" id="setSensVal"></span></div>
     <div class="setrow"><span>حجم الأزرار</span><input type="range" id="setBtn" min="80" max="135" step="5" aria-label="حجم الأزرار"><span class="val" id="setBtnVal"></span></div>
+    <p id="perfLine" style="margin:10px 0 2px;font-size:12px;opacity:.75" dir="ltr"></p>
     <p style="margin:14px 0 2px"><b>الصوت</b> (أصوات حقيقية مسجّلة)</p>
     <div class="volrow">
       <input type="range" id="volSlider" min="0" max="100" value="90" aria-label="مستوى الصوت">
@@ -787,7 +788,7 @@ tile(31,function(r){ base(r,"#3c3f42","#2a2c2e"); for(var x=0;x<TILE;x+=30){
 }
 var atlasTex=new THREE.CanvasTexture(atlas);
 atlasTex.magFilter=THREE.LinearFilter; atlasTex.minFilter=THREE.LinearMipmapLinearFilter;
-atlasTex.anisotropy=8; atlasTex.colorSpace=THREE.SRGBColorSpace;
+atlasTex.anisotropy=4; atlasTex.colorSpace=THREE.SRGBColorSpace;
 /* real photographic PBR atlas (Poly Haven, CC0) — 512px per block face */
 var realTex={loaded:false};
 function loadImageTex(url,srgb){
@@ -797,7 +798,7 @@ function loadImageTex(url,srgb){
     img.onload=function(){ if(done)return; done=true; clearTimeout(to);
       var t=new THREE.Texture(img);
       t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter;
-      t.anisotropy=(typeof MAX_ANISO!=="undefined"?MAX_ANISO:8); if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+      t.anisotropy=(typeof MAX_ANISO!=="undefined"?MAX_ANISO:4); if(srgb)t.colorSpace=THREE.SRGBColorSpace;
       t.needsUpdate=true; resolve({tex:t,img:img}); };
     img.onerror=function(){ if(!done){done=true;clearTimeout(to);resolve(null);} };
     img.src=url;
@@ -835,8 +836,9 @@ function applyRealTextures(){
   (typeof ATLAS_MATS!=="undefined"?ATLAS_MATS:[solidMat,glassMat,fireMat]).forEach(function(m){
     m.map=realTex.diff.tex;
     if(m.isMeshStandardMaterial){
-      if(realTex.nor){ m.normalMap=realTex.nor.tex; m.normalScale=new THREE.Vector2(.7,.7); }
-      if(realTex.rough)m.roughnessMap=realTex.rough.tex;
+      var texQ=(typeof SET!=="undefined"&&SET)?SET.tex:1;
+      if(texQ>0&&realTex.nor){ m.normalMap=realTex.nor.tex; m.normalScale=new THREE.Vector2(.7,.7); }
+      if(texQ>1&&realTex.rough)m.roughnessMap=realTex.rough.tex;
     }
     m.needsUpdate=true;
   });
@@ -890,15 +892,16 @@ var ITEM_NAME={dirt:"تراب",stone:"حجر",plank:"ألواح خشب",log:"ج�
   hatchet:"فأس حجرية",spear:"رمح",jacket:"جاكيت جلد"};
 
 /* ================= renderer / scene ================= */
-var renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, innerWidth<700?1.8:2));
+var renderer=new THREE.WebGLRenderer({antialias:!matchMedia("(pointer:coarse)").matches,
+  powerPreference:"high-performance",stencil:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.06;
 el("game").appendChild(renderer.domElement);
-var MAX_ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4);
+var MAX_ANISO=Math.min(4,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4);
 
 var scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xc7d8e2,48,190);
@@ -1048,7 +1051,7 @@ var oceanMat=new THREE.ShaderMaterial({
     "  col=mix(col,uFogColor,fogF);",
     "  gl_FragColor=vec4(col,alpha); }"].join("\n")
 });
-var oceanGeo=new THREE.PlaneGeometry(1100,1100,72,72);
+var oceanGeo=new THREE.PlaneGeometry(1100,1100,40,40);
 oceanGeo.rotateX(-Math.PI/2);
 var ocean=new THREE.Mesh(oceanGeo,oceanMat);
 ocean.position.y=WATER_Y; ocean.renderOrder=2; ocean.frustumCulled=false;
@@ -1074,11 +1077,11 @@ var cloudData=[], cloudMesh=null;
   puffGeo.computeVertexNormals();
   var cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,
     transparent:true,opacity:.88,depthWrite:false});
-  var per=5, total=34*per;
+  var per=5, total=24*per;
   cloudMesh=new THREE.InstancedMesh(puffGeo,cloudMat,total);
   cloudMesh.frustumCulled=false; cloudMesh.renderOrder=3;
   var idx=0;
-  for(var ci=0;ci<34;ci++){
+  for(var ci=0;ci<24;ci++){
     var cx=(R()-.5)*640, cz=(R()-.5)*640, cy=88+R()*42, sc=15+R()*22;
     var puffs=[];
     for(var k=0;k<per;k++){
@@ -1239,7 +1242,7 @@ function plantTree(x,z){
   if(h<=WATER_Y+1||roadCells[x+","+z]||nearStructure(x,z))return false;
   if(surf!==1&&surf!==25&&surf!==15&&surf!==7)return false;
   var desert=(temp>.66&&moist<.44), snow=(surf===15), swamp=(surf===25);
-  var density=desert?.06:(snow?.22:(moist>.5?.62:.36));
+  var density=desert?.06:(snow?.2:(moist>.5?.5:.3));
   if(R()>density)return false;
   var kind=desert?"cactus":(snow||temp<.42?"pine":(temp>.58&&R()>.45?"autumn":"oak"));
   var tree={x:x,z:z,h:h,kind:kind,swamp:swamp,seed:R()*1000,alive:true,
@@ -1632,7 +1635,8 @@ function buildChunk(cx,cz){
     geo.setAttribute("color",new THREE.Float32BufferAttribute(g.col,3));
     geo.setIndex(g.idx); geo.computeBoundingSphere();
     var mesh=new THREE.Mesh(geo,pair[1]);
-    mesh.castShadow=true; mesh.receiveShadow=true; mesh.matrixAutoUpdate=false;
+    mesh.castShadow=(pair[0]==="wood"||pair[0]==="stone"||pair[0]==="metal");
+    mesh.receiveShadow=true; mesh.matrixAutoUpdate=false;
     scene.add(mesh); meshes.push(mesh);
   });
   chunkMeshes[key]=meshes;
@@ -1651,7 +1655,7 @@ function refreshCampfires(){ campfires=[];
   rebuildCampfireVisuals();
 }
 var fireLights=[];
-for(var fl=0;fl<5;fl++){ var pl=new THREE.PointLight(0xff8a3a,0,17,1.9); scene.add(pl); fireLights.push(pl); }
+for(var fl=0;fl<2;fl++){ var pl=new THREE.PointLight(0xff8a3a,0,17,1.9); scene.add(pl); fireLights.push(pl); }
 
 /* campfires are modeled objects: stone ring, crossed logs, embers, live flame */
 var campfireVis={}, campfireFlames=[];
@@ -1770,7 +1774,7 @@ function scatterOK(x,z,minH){ var h=heightAt(x,z);
   return h>(minH==null?WATER_Y+1:minH)&&!roadCells[x+","+z]; }
 
 /* ================= vegetation & natural props (instanced, sectored) =================
-   Sectored InstancedMesh: frustum + distance culling per 48m sector keeps the
+   Sectored InstancedMesh: frustum + distance culling per 32m sector keeps the
    Mali GPU from drawing the whole island's foliage every frame. */
 var cullSectors=[]; /* {mesh,x,z,range} */
 var grassSectors=[];
@@ -1778,8 +1782,8 @@ function makeInstanced(geo,mat,items,opts){
   opts=opts||{};
   var sectors={};
   items.forEach(function(it,i){
-    var sx=clamp(Math.floor((it.pos.x+HALF)/48),0,3);
-    var sz=clamp(Math.floor((it.pos.z+HALF)/48),0,3);
+    var sx=clamp(Math.floor((it.pos.x+HALF)/32),0,5);
+    var sz=clamp(Math.floor((it.pos.z+HALF)/32),0,5);
     var k=sx+","+sz;
     (sectors[k]=sectors[k]||[]).push(i);
   });
@@ -1803,7 +1807,7 @@ function makeInstanced(geo,mat,items,opts){
     inst.computeBoundingSphere();
     scene.add(inst);
     var parts=k.split(",");
-    cullSectors.push({mesh:inst,x:(+parts[0])*48-HALF+24,z:(+parts[1])*48-HALF+24,
+    cullSectors.push({mesh:inst,x0:(+parts[0])*32-HALF,z0:(+parts[1])*32-HALF,
       range:opts.range||70,full:list.length,veg:!!opts.veg});
     if(opts.veg)grassSectors.push(inst);
   });
@@ -1834,7 +1838,7 @@ function canvasTex(size,draw){
   var c=document.createElement("canvas"); c.width=c.height=size;
   draw(c.getContext("2d"),size);
   var t=new THREE.CanvasTexture(c);
-  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=2;
   return t;
 }
 var leafClusterTex=canvasTex(256,function(g,S){
@@ -2044,13 +2048,13 @@ function buildTreesGLB(){
       if(foliage)(tr.foliage=tr.foliage||[]).push(ref);
     });
   }
-  wire(makeInstanced(pineT.geo,pineT.mat,pineTrunks,{cast:true,range:125}),pineTree,false);
-  wire(makeInstanced(pineF.geo,pineF.mat,pineFols,{cast:true,range:110,
+  wire(makeInstanced(pineT.geo,pineT.mat,pineTrunks,{cast:true,range:95}),pineTree,false);
+  wire(makeInstanced(pineF.geo,pineF.mat,pineFols,{cast:true,range:85,
     depthMat:foliageDepth(pineF)}),pineTree,true);
-  wire(makeInstanced(oakT.geo,oakT.mat,oakTrunks,{cast:true,range:125}),oakTree,false);
-  wire(makeInstanced(oakF.geo,oakF.mat,oakFols,{cast:true,range:110,
+  wire(makeInstanced(oakT.geo,oakT.mat,oakTrunks,{cast:true,range:95}),oakTree,false);
+  wire(makeInstanced(oakF.geo,oakF.mat,oakFols,{cast:true,range:85,
     depthMat:foliageDepth(oakF)}),oakTree,true);
-  wire(makeInstanced(cactusGeo,cactusMat,cacti,{cast:true,range:60}),cactusTree,false);
+  wire(makeInstanced(cactusGeo,cactusMat,cacti,{cast:true,range:48}),cactusTree,false);
   return true;
 }
 function buildTrees(){
@@ -2177,15 +2181,15 @@ function buildTrees(){
       }
     }
   });
-  var trunkRefs=makeInstanced(trunkGeo,trunkMat,trunks,{cast:true,range:44});
-  var branchRefs=makeInstanced(branchGeo,trunkMat,branches,{cast:true,range:44});
-  var cardRefs=makeInstanced(cardGeo,leafMat,cards,{cast:true,range:40,
+  var trunkRefs=makeInstanced(trunkGeo,trunkMat,trunks,{cast:true,range:80});
+  var branchRefs=makeInstanced(branchGeo,trunkMat,branches,{cast:true,range:80});
+  var cardRefs=makeInstanced(cardGeo,leafMat,cards,{cast:true,range:75,
     depthMat:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,
       map:leafClusterTex,alphaTest:.38})});
-  var pineRefs=makeInstanced(pineGeo,pineMat,pines,{cast:true,range:40,
+  var pineRefs=makeInstanced(pineGeo,pineMat,pines,{cast:true,range:75,
     depthMat:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,
       map:pineSprayTex,alphaTest:.34})});
-  var cactusRefs=makeInstanced(cactusGeo,cactusMat,cacti,{cast:true,range:36});
+  var cactusRefs=makeInstanced(cactusGeo,cactusMat,cacti,{cast:true,range:48});
   trunkRefs.forEach(function(ref,i){ trees[trunkTree[i]].refs.push(ref); });
   branchRefs.forEach(function(ref,i){ trees[branchTree[i]].refs.push(ref); });
   cactusRefs.forEach(function(ref,i){ trees[cactusTree[i]].refs.push(ref); });
@@ -2248,13 +2252,13 @@ function addGrassAndRocks(){
   }
   var grassItems=[],fernItems=[],flowerItems=[],reedItems=[];
   var grassPart=modelPart("grass","blades");
-  for(var t=0;t<38000&&grassItems.length<11000;t++){
+  for(var t=0;t<30000&&grassItems.length<6500;t++){
     var x=-HALF+3+(R()*(W-6)|0), z=-HALF+3+(R()*(D-6)|0), h=heightAt(x,z);
     var surf=getBlock(x,h,z);
     if(surf!==1&&surf!==25)continue;
     if(roadCells[x+","+z])continue;
     var dry=fbm(x*.045+9,z*.045-4,3)>.6;
-    var s=.8+R()*1.05, px=x+R(), pz=z+R();
+    var s=.75+R()*.85, px=x+R(), pz=z+R();
     grassItems.push({pos:new THREE.Vector3(px,surfaceY(px,pz)-.05,pz),
       quat:quatFromEuler(0,R()*Math.PI,0),
       scale:new THREE.Vector3(s,s*(.85+R()*.65),s),
@@ -2262,11 +2266,11 @@ function addGrassAndRocks(){
                 new THREE.Color().setRGB(.88+R()*.24,1.02+R()*.16,.8+R()*.18)});
   }
   if(grassPart)makeInstanced(grassPart.geo,grassPart.mat,grassItems,
-    {cast:false,range:34,veg:true,depthMat:foliageDepth(grassPart)});
-  else makeInstanced(crossGeo(.95,.62,3),grassMat,grassItems,{cast:false,range:34,veg:true});
+    {cast:false,range:27,veg:true,depthMat:foliageDepth(grassPart)});
+  else makeInstanced(crossGeo(.95,.62,3),grassMat,grassItems,{cast:false,range:27,veg:true});
   var fernMat=windify(new THREE.MeshStandardMaterial({map:fernTex,alphaTest:.34,
     side:THREE.DoubleSide,roughness:1,envMapIntensity:.18}),".05");
-  for(var f=0;f<6000&&fernItems.length<1500;f++){
+  for(var f=0;f<5000&&fernItems.length<900;f++){
     var fx=-HALF+3+(R()*(W-6)|0),fz=-HALF+3+(R()*(D-6)|0),fh=heightAt(fx,fz);
     if(getBlock(fx,fh,fz)!==1&&getBlock(fx,fh,fz)!==25)continue;
     if(moistAt(fx,fz)<.42)continue;
@@ -2276,10 +2280,10 @@ function addGrassAndRocks(){
       scale:new THREE.Vector3(fs,fs,fs),
       color:new THREE.Color().setHSL(.3,.38,.56+R()*.16)});
   }
-  makeInstanced(crossGeo(1.15,.8,2),fernMat,fernItems,{cast:false,range:42,veg:true});
+  makeInstanced(crossGeo(1.15,.8,2),fernMat,fernItems,{cast:false,range:32,veg:true});
   var flowerMat=windify(new THREE.MeshStandardMaterial({map:flowerTex,alphaTest:.34,
     side:THREE.DoubleSide,roughness:1,envMapIntensity:.2}),".06");
-  for(var f2=0;f2<5000&&flowerItems.length<850;f2++){
+  for(var f2=0;f2<4000&&flowerItems.length<500;f2++){
     var gx=-HALF+3+(R()*(W-6)|0),gz=-HALF+3+(R()*(D-6)|0),gh=heightAt(gx,gz);
     if(getBlock(gx,gh,gz)!==1)continue;
     var gs=.5+R()*.5, gpx=gx+R(), gpz=gz+R();
@@ -2288,10 +2292,10 @@ function addGrassAndRocks(){
       scale:new THREE.Vector3(gs,gs,gs),
       color:new THREE.Color(1,1,1)});
   }
-  makeInstanced(crossGeo(.8,.55,2),flowerMat,flowerItems,{cast:false,range:34,veg:true});
+  makeInstanced(crossGeo(.8,.55,2),flowerMat,flowerItems,{cast:false,range:25,veg:true});
   var reedMat=windify(new THREE.MeshStandardMaterial({map:grassBladeTex,
     color:0xb8b078,alphaTest:.34,side:THREE.DoubleSide,roughness:1}),".07");
-  for(var t4=0;t4<12000&&reedItems.length<1300;t4++){
+  for(var t4=0;t4<9000&&reedItems.length<800;t4++){
     var qx=-HALF+3+(R()*(W-6)|0), qz=-HALF+3+(R()*(D-6)|0), qh=heightAt(qx,qz);
     if(qh<WATER_Y-1.4||qh>WATER_Y+1.2)continue;
     var qs=.9+R()*.9, qpx=qx+R(), qpz=qz+R();
@@ -2300,7 +2304,7 @@ function addGrassAndRocks(){
       scale:new THREE.Vector3(qs,qs*2.1,qs),
       color:new THREE.Color().setHSL(.16,.38,.6+R()*.16)});
   }
-  makeInstanced(crossGeo(.8,.7,2),reedMat,reedItems,{cast:false,range:48,veg:true});
+  makeInstanced(crossGeo(.8,.7,2),reedMat,reedItems,{cast:false,range:36,veg:true});
 
   /* rocks: noise-displaced boulders with photographic rock texture */
   function rockGeometry(seed,detail){
@@ -2325,7 +2329,7 @@ function addGrassAndRocks(){
   }
   var rockMat=atlasMat({roughness:.97,envMapIntensity:.22,flatShading:true});
   var rockItems=[],boulderItems=[],pebbleItems=[];
-  for(var t2=0;t2<9000&&rockItems.length<750;t2++){
+  for(var t2=0;t2<8000&&rockItems.length<550;t2++){
     var rx=-HALF+3+(R()*(W-6)|0),rz=-HALF+3+(R()*(D-6)|0),rh=heightAt(rx,rz);
     if(rh<=WATER_Y-1||Math.hypot(rx-SPAWN.x,rz-SPAWN.z)<7)continue;
     var rs=.22+Math.pow(R(),2.4)*1.7, rpx=rx+R(), rpz=rz+R();
@@ -2335,8 +2339,8 @@ function addGrassAndRocks(){
       color:new THREE.Color().setRGB(.86+R()*.26,.86+R()*.24,.84+R()*.22)});
   }
   var rockPart=modelPart("rock","rock");
-  if(rockPart)makeInstanced(rockPart.geo,rockPart.mat,rockItems,{cast:true,range:80});
-  else makeInstanced(rockGeometry(3.1,1),rockMat,rockItems,{cast:true,range:80});
+  if(rockPart)makeInstanced(rockPart.geo,rockPart.mat,rockItems,{cast:true,range:58});
+  else makeInstanced(rockGeometry(3.1,1),rockMat,rockItems,{cast:true,range:58});
   for(var bI=0;bI<2600&&boulderItems.length<150;bI++){
     var bx2=-HALF+5+(R()*(W-10)|0),bz2=-HALF+5+(R()*(D-10)|0),bh=heightAt(bx2,bz2);
     if(bh<=WATER_Y||nearStructure(bx2,bz2)||roadCells[bx2+","+bz2])continue;
@@ -2353,9 +2357,9 @@ function addGrassAndRocks(){
     boulderColliders.push({x:bpos.x,z:bpos.z,r:bs*.82,top:bpos.y+bs*.85});
   }
   var boulderPart=modelPart("boulder","rock");
-  if(boulderPart)makeInstanced(boulderPart.geo,boulderPart.mat,boulderItems,{cast:true,range:140});
-  else makeInstanced(rockGeometry(7.7,1),rockMat,boulderItems,{cast:true,range:140});
-  for(var pI=0;pI<7000&&pebbleItems.length<1700;pI++){
+  if(boulderPart)makeInstanced(boulderPart.geo,boulderPart.mat,boulderItems,{cast:true,range:115});
+  else makeInstanced(rockGeometry(7.7,1),rockMat,boulderItems,{cast:true,range:115});
+  for(var pI=0;pI<6000&&pebbleItems.length<900;pI++){
     var px2=-HALF+3+(R()*(W-6)|0),pz2=-HALF+3+(R()*(D-6)|0),ph=heightAt(px2,pz2);
     if(ph<=WATER_Y)continue;
     var ps=.07+R()*.16, ppx=px2+R(), ppz=pz2+R();
@@ -2364,7 +2368,7 @@ function addGrassAndRocks(){
       scale:new THREE.Vector3(ps,ps*.6,ps),
       color:new THREE.Color().setRGB(.8+R()*.35,.8+R()*.33,.78+R()*.3)});
   }
-  makeInstanced(rockGeometry(11.3,0),rockMat,pebbleItems,{cast:false,range:22,veg:true});
+  makeInstanced(rockGeometry(11.3,0),rockMat,pebbleItems,{cast:false,range:17,veg:true});
 
   /* fallen logs with bark texture + moss tint */
   var logGeo=new THREE.CylinderGeometry(.26,.34,3.6,9,3);
@@ -2390,10 +2394,10 @@ function addGrassAndRocks(){
       color:new THREE.Color().setRGB(.9+R()*.2,.88+R()*.18,.84+R()*.16)});
   }
   if(logBark){
-    makeInstanced(logBark.geo,logBark.mat,logItems,{cast:true,range:75});
-    if(logRings)makeInstanced(logRings.geo,logRings.mat,logItems,{cast:true,range:75});
+    makeInstanced(logBark.geo,logBark.mat,logItems,{cast:true,range:52});
+    if(logRings)makeInstanced(logRings.geo,logRings.mat,logItems,{cast:true,range:52});
     if(logMoss)makeInstanced(logMoss.geo,logMoss.mat,logItems,
-      {cast:false,range:75,depthMat:foliageDepth(logMoss)});
+      {cast:false,range:52,depthMat:foliageDepth(logMoss)});
   } else makeInstanced(logGeo,atlasMat({roughness:.98,envMapIntensity:.15}),logItems,
     {cast:true,range:75});
 }
@@ -2458,9 +2462,9 @@ function finalizeProps(){
         color:new THREE.Color().setRGB(.9+r()*.25,1+r()*.15,.85+r()*.2)};
     });
     propInst.bushTwigRefs=makeInstanced(bushTwigs.geo,bushTwigs.mat,bushItems,
-      {cast:true,range:70});
+      {cast:true,range:48});
     propInst.bushRefs=makeInstanced(bushFol.geo,bushFol.mat,bushItems,
-      {cast:true,range:70,depthMat:foliageDepth(bushFol)});
+      {cast:true,range:48,depthMat:foliageDepth(bushFol)});
     propInst.bushGLB=true;
   }
   /* bush foliage fallback: leaf-cluster cards, 5 per bush */
@@ -3267,7 +3271,7 @@ function updateAnimals(dt,darkness){
     if(!a.alive)continue;
     var sp=SPECIES[a.kind], p=a.mesh.position;
     var dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);
-    a.mesh.visible=dist<100;
+    a.mesh.visible=dist<78;
     a.atkCd-=dt; a.flash=Math.max(0,a.flash-dt*5);
     if(!a._em){ a._em=1; a.bodyMat.emissive=new THREE.Color(0xaa1a08); }
     a.bodyMat.emissiveIntensity=a.flash*.8;
@@ -4031,10 +4035,12 @@ function updateEnvironment(dt){
   renderer.toneMappingExposure=lerp(.84,1.1,dayF);
   sky.position.copy(camera.position);
   stars.position.copy(camera.position); starMat.opacity=darkness*.95;
+  stars.visible=darkness>.04;
   sunSprite.position.copy(camera.position).addScaledVector(sunDir,390);
   sunSprite.material.opacity=clamp(elev*3+.4,0,1);
+  sunSprite.visible=elev>-.12;
   moonSprite.position.copy(camera.position).addScaledVector(sunDir,-390);
-  moonSprite.material.opacity=darkness;
+  moonSprite.material.opacity=darkness; moonSprite.visible=darkness>.04;
   oceanUni.uTime.value+=dt;
   oceanUni.uSunDir.value.copy(sunDir);
   oceanUni.uDay.value=dayF;
@@ -4119,24 +4125,27 @@ function detectQuality(){
   try{ var gl=renderer.getContext(), ext=gl.getExtension("WEBGL_debug_renderer_info");
     var name=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):"";
     if(/swiftshader|llvmpipe|software/i.test(name))return "low";
-    if(/mali/i.test(name))return /mali-g5|mali-t/i.test(name)?"low":"medium";
+    if(/mali/i.test(name))return /mali-g5|mali-g4|mali-t/i.test(name)?"low":"medium";
     if(/adreno \(tm\) [45]/i.test(name))return "medium";
   }catch(e){}
   return innerWidth<700?"medium":"high";
 }
-var SET={res:1.15,view:140,veg:.45,shadow:1024,tex:1,fps:45,sens:1,btn:1};
+var SET={res:1,view:120,veg:.4,shadow:512,tex:1,fps:45,sens:1,btn:1};
 var PRESETS={
-  low:   {res:.68,view:100,veg:.28,shadow:512, tex:0,fps:30},
-  medium:{res:1.15,view:150,veg:.55,shadow:1024,tex:1,fps:45},
-  high:  {res:1.55,view:215,veg:.88,shadow:2048,tex:2,fps:60},
-  ultra: {res:2,  view:250,veg:1,  shadow:2048,tex:2,fps:0}
+  low:   {res:.7, view:88, veg:.2, shadow:0,   tex:0,fps:30},
+  medium:{res:1,  view:125,veg:.42,shadow:512, tex:1,fps:45},
+  high:  {res:1.25,view:165,veg:.72,shadow:1024,tex:2,fps:60},
+  ultra: {res:1.25,view:210,veg:1,  shadow:2048,tex:2,fps:0}
 };
-var autoShadowCap=0; /* adaptive shadow quality: 0 = use preset size */
+/* adaptive quality state, driven by measured FPS in the frame loop:
+   dynRes scales resolution, dynVeg grass density, dynView view distance,
+   dynShadowCap caps/off-switches shadows (-1 = off), dynFx trims effects */
+var dynRes=1,dynVeg=1,dynView=1,dynShadowCap=0,dynFx=true,dynStep=0;
 function applySettings(){
-  var pr=clamp(SET.res,.5,Math.max(1.3,(devicePixelRatio||1)*1.1)); /* render pixel ratio, capped per screen */
+  var pr=clamp(SET.res*dynRes,.42,Math.min(1.25,devicePixelRatio||1));
   if(isSoftwareRenderer())pr=Math.min(pr,.35);
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth,innerHeight);
-  var effShadow=autoShadowCap?Math.min(SET.shadow,autoShadowCap):SET.shadow;
+  var effShadow=dynShadowCap<0?0:(dynShadowCap?Math.min(SET.shadow,dynShadowCap):SET.shadow);
   if(isSoftwareRenderer())effShadow=0; /* preview-only: CPU rasteriser */
   if(effShadow>0){ sun.castShadow=true;
     if(sun.shadow.mapSize.x!==effShadow){ sun.shadow.mapSize.set(effShadow,effShadow);
@@ -4148,10 +4157,12 @@ function applySettings(){
     sun.shadow.camera.top=sc; sun.shadow.camera.bottom=-sc;
     sun.shadow.camera.updateProjectionMatrix();
   } else sun.castShadow=false;
-  qualityFog=SET.view;
-  cullSectors.forEach(function(cs){ if(cs.veg)cs.mesh.count=Math.floor(cs.full*SET.veg); });
+  qualityFog=Math.round(SET.view*dynView);
+  cullSectors.forEach(function(cs){ if(cs.veg)cs.mesh.count=Math.floor(cs.full*SET.veg*dynVeg); });
+  if(scene.environmentIntensity!==undefined)
+    scene.environmentIntensity=SET.tex===0?.16:SET.tex===1?.28:.38;
   if(realTex.loaded){
-    var aniso=SET.tex===2?8:SET.tex===1?4:1;
+    var aniso=SET.tex===2?4:SET.tex===1?2:1;
     [realTex.diff,realTex.nor,realTex.rough].forEach(function(r){
       if(r){ r.tex.anisotropy=aniso; r.tex.needsUpdate=true; } });
     ATLAS_MATS.forEach(function(m){
@@ -4161,7 +4172,8 @@ function applySettings(){
       var wantR=SET.tex===2&&realTex.rough?realTex.rough.tex:null;
       if(m.roughnessMap!==wantR){ m.roughnessMap=wantR; m.needsUpdate=true; } });
   }
-  if(cloudMesh)cloudMesh.count=Math.round(cloudData.length*5*(.35+.65*SET.veg));
+  if(cloudMesh){ cloudMesh.visible=dynFx&&!isSoftwareRenderer();
+    cloudMesh.count=Math.round(cloudData.length*5*(.3+.7*SET.veg)); }
   ["actions","sideBtns","joy"].forEach(function(id){
     var e2=el(id); if(e2)e2.style.transform="scale("+SET.btn+")"; });
   syncSettingsUI();
@@ -4181,6 +4193,7 @@ function applyQuality(level){
   var pr=PRESETS[level]||PRESETS.medium;
   Object.keys(pr).forEach(function(k){ SET[k]=pr[k]; });
   G.quality=level;
+  dynRes=1; dynVeg=1; dynView=1; dynShadowCap=0; dynFx=true; dynStep=0;
   document.querySelectorAll("[data-quality]").forEach(function(b){
     b.classList.toggle("primary",b.getAttribute("data-quality")===level); });
   applySettings();
@@ -4341,21 +4354,24 @@ function ensureFrameLoop(){
 }
 var lastT=performance.now(), menuAngle=0;
 var lastRender=0;
-var dynScale=1, fpsEMA=60, dynTimer=0;
+var fpsEMA=60, dynTimer=0, dynCooldown=0;
 var cullTimer=0, shadowTick=0;
+function rectDist2(px,pz,x0,z0,size){
+  var dx=Math.max(x0-px,0,px-(x0+size)), dz=Math.max(z0-pz,0,pz-(z0+size));
+  return dx*dx+dz*dz;
+}
 function cullChunks(){
-  var viewR=isSoftwareRenderer()?58:SET.view+40;
+  var viewR=isSoftwareRenderer()?58:SET.view*dynView+14;
   var view2=viewR*viewR, px=camera.position.x, pz=camera.position.z;
   Object.keys(chunkMeshes).forEach(function(key){
-    var parts=key.split(","), cx=(+parts[0])*CH-HALF+CH/2, cz=(+parts[1])*CH-HALF+CH/2;
-    var vis=(cx-px)*(cx-px)+(cz-pz)*(cz-pz)<view2;
+    var parts=key.split(",");
+    var vis=rectDist2(px,pz,(+parts[0])*CH-HALF,(+parts[1])*CH-HALF,CH)<view2;
     chunkMeshes[key].forEach(function(m){ m.visible=vis; });
   });
-  var rangeScale=clamp(SET.view/150,.62,1.65)*(isSoftwareRenderer()?.16:1);
+  var rangeScale=clamp(SET.view*dynView/130,.55,1.55)*(isSoftwareRenderer()?.18:1);
   cullSectors.forEach(function(cs){
-    var range=cs.range*rangeScale+(isSoftwareRenderer()?6:34); /* + sector half-diagonal */
-    var dx=cs.x-px, dz=cs.z-pz;
-    cs.mesh.visible=dx*dx+dz*dz<range*range;
+    var range=cs.range*rangeScale;
+    cs.mesh.visible=rectDist2(px,pz,cs.x0,cs.z0,32)<range*range;
   });
 }
 function frame(now){
@@ -4367,30 +4383,31 @@ function frame(now){
   try{
     var rawDt=(now-lastT)/1000;
     var dt=clamp(rawDt,0,.05); lastT=now;
-    if(G.started&&rawDt>0&&rawDt<.25){
-      fpsEMA=lerp(fpsEMA,1/rawDt,.04);
-      dynTimer+=rawDt;
-      if(dynTimer>2.2){
+    if(G.started&&rawDt>0&&rawDt<1){
+      fpsEMA=lerp(fpsEMA,1/rawDt,.07);
+      dynTimer+=rawDt; dynCooldown-=rawDt;
+      if(dynTimer>1.8&&dynCooldown<=0){
         dynTimer=0;
-        var target=SET.fps>0?SET.fps:60;
-        var nextScale=dynScale;
-        if(fpsEMA<target*.78)nextScale=Math.max(.62,dynScale-.14);
-        else if(fpsEMA>target*.96&&dynScale<1)nextScale=Math.min(1,dynScale+.1);
-        if(Math.abs(nextScale-dynScale)>.01){
-          dynScale=nextScale;
-          renderer.setPixelRatio(clamp(SET.res*dynScale,.5,
-            Math.max(1.3,(devicePixelRatio||1)*1.1)));
-          renderer.setSize(innerWidth,innerHeight);
-        }
-        /* adaptive shadows: step the shadow map down before dropping
-           vegetation, and restore it when headroom returns */
-        var curShadow=autoShadowCap||SET.shadow;
-        if(fpsEMA<target*.62&&curShadow>512){
-          autoShadowCap=curShadow>=2048?1024:512; applySettings();
-        } else if(fpsEMA>target*.97&&autoShadowCap){
-          autoShadowCap=autoShadowCap>=1024?0:1024;
-          if(autoShadowCap>=SET.shadow)autoShadowCap=0;
-          applySettings();
+        var target=SET.fps>0?Math.min(SET.fps,45):45;
+        if(fpsEMA<27&&dynStep<5){
+          /* below playable: shed load in spec order — resolution, grass,
+             shadows, view distance, effects */
+          dynStep++; dynCooldown=2.5;
+          if(dynStep===1)dynRes=.82;
+          else if(dynStep===2){ dynRes=.66; dynVeg=.55; }
+          else if(dynStep===3)dynShadowCap=SET.shadow>512?512:-1;
+          else if(dynStep===4){ dynView=.78; dynRes=.55; }
+          else if(dynStep===5){ dynFx=false; dynVeg=.3; dynShadowCap=-1; }
+          applySettings(); cullChunks();
+        } else if(fpsEMA>target*.97&&dynStep>0){
+          dynStep--; dynCooldown=4;
+          if(dynStep===0){ dynRes=1; dynVeg=1; dynView=1; dynShadowCap=0; dynFx=true; }
+          else if(dynStep===1){ dynVeg=1; dynRes=.82; }
+          else if(dynStep===2)dynShadowCap=0;
+          else if(dynStep===3){ dynView=1; dynRes=.66; }
+          else if(dynStep===4){ dynFx=true; dynVeg=.55;
+            dynShadowCap=SET.shadow>512?512:-1; }
+          applySettings(); cullChunks();
         }
       }
     }
@@ -4415,10 +4432,15 @@ function frame(now){
     }
     updateEnvironment((G.paused||G.rotatePause)?0:dt);
     updateParticles(dt);
-    cullTimer-=dt; if(cullTimer<=0){ cullTimer=.6; cullChunks(); }
-    shadowTick++; renderer.shadowMap.needsUpdate=(shadowTick%2===0);
+    cullTimer-=dt; if(cullTimer<=0){ cullTimer=.45; cullChunks(); }
+    shadowTick++; renderer.shadowMap.needsUpdate=(shadowTick%4===0);
     if(net.tick)net.tick(dt);
     renderer.render(scene,camera);
+    if(G.paused&&(shadowTick%30===0)){ var pl=el("perfLine");
+      if(pl){ var ri=renderer.info;
+        pl.textContent="FPS "+Math.round(fpsEMA)+" · draw calls "+ri.render.calls+
+          " · triangles "+Math.round(ri.render.triangles/1000)+"k · textures "+
+          ri.memory.textures+" · "+(G.quality||"")+(dynStep?" · adaptive "+dynStep:""); } }
   }catch(err){
     var d=el("err"); d.style.display="block"; d.textContent="Error: "+err.message;
   }
@@ -4476,6 +4498,11 @@ function initWorld(){
       setTimeout(function(){ var ls=el("loadScreen"); if(ls)ls.classList.add("done"); },120);
       if(pendingSave){ var ps=pendingSave; pendingSave=null; restoreSave(ps); }
       window.__rc={MODELS:MODELS,trees:trees,surfaceY:surfaceY,heightAt:heightAt,
+        perf:function(){ var i=renderer.info; return {fps:Math.round(fpsEMA),
+          calls:i.render.calls,triangles:i.render.triangles,
+          geometries:i.memory.geometries,textures:i.memory.textures,
+          programs:i.programs?i.programs.length:0,quality:G.quality,
+          dynStep:dynStep,pixelRatio:renderer.getPixelRatio()}; },
         player:player,G:G,SET:SET,applyQuality:applyQuality,renderer:renderer,
         scene:scene,camera:camera,cabinSpots:cabinSpots,groundY:groundY};
       try{
@@ -4761,7 +4788,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.005", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.006", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, inv:inv, edits:editsLog.slice(-2500),
