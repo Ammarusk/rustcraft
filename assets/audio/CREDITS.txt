@@ -1,0 +1,7 @@
+RustCraft recorded sounds: CC0 1.0 recordings from OpenGameArt.org.
+Packs: 100 CC0 metal and wood SFX (rubberduck), 100 CC0 SFX + 100 CC0 SFX #2 (rubberduck),
+75 CC0 breaking/falling/hit SFX (rubberduck), 80 CC0 creature SFX (rubberduck),
+Different steps on wood/stone/leaves/gravel/mud (TinyWorlds), Ambient Bird Sounds (isaiah658),
+Crickets Ambient Noise (Wolfgang_), wind whoosh loop (SketchMan3), Swamp Environment Audio,
+tree chop fall thud (kheetor), Shovel Sound (themightyglider), fire crackling, apple bite.
+Trimmed/normalized for the game.
