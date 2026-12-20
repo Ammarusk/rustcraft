@@ -5045,18 +5045,46 @@ function moveAxis(axis,amt){ if(!amt)return;
   if(collides(p.x,p.y,p.z)){
     /* step assist: walk up 1-block grass/terrain steps instead of hitting
        them like a wall. _wasGround is captured before onGround is cleared
-       for this frame (checking onGround here never fired). */
-    if(axis!=="y"&&(player.onGround||player._wasGround)&&
-       !collides(p.x,p.y+1.02,p.z)&&collides(p.x,p.y+.4,p.z)){
-      p.y+=1.02; player.onGround=true; return; }
+       for this frame (checking onGround here never fired). Also fires
+       while settling/falling slowly, so a slope never reads as a wall. */
+    if(axis!=="y"&&(player.onGround||player._wasGround||player.vel.y<=.5)){
+      var steps=[.55,1.02];
+      for(var si=0;si<steps.length;si++){
+        if(!collides(p.x,p.y+steps[si],p.z)){
+          p.y+=steps[si]; player.onGround=true;
+          if(player.vel.y<0)player.vel.y=0;
+          return; } } }
     p[axis]=old;
     if(axis==="y"){ if(amt<0)player.onGround=true; player.vel.y=0; }
   } else if(axis==="y"&&amt<0){ /* falling */ }
 }
+/* Walking must never hard-lock. If the player ends up embedded in a solid
+   block (saved position after a world update, a tree/boulder spawned on
+   the save point, a block placed into the body), every axis move collides
+   and reverts — the player cannot walk at all. Lift out, else search a
+   small ring for free ground, else fall back to spawn. */
+function unstickPlayer(){
+  var p=player.pos;
+  if(!collides(p.x,p.y,p.z))return false;
+  for(var dy=.25;dy<=8;dy+=.25){
+    if(!collides(p.x,p.y+dy,p.z)){ p.y+=dy; player.vel.y=0; return true; } }
+  for(var r=1;r<=6;r++){
+    for(var a=0;a<12;a++){
+      var nx=p.x+Math.cos(a/12*Math.PI*2)*r,
+          nz=p.z+Math.sin(a/12*Math.PI*2)*r,
+          ny=groundY(nx,nz)+.1;
+      if(ny>1&&!collides(nx,ny,nz)){
+        p.set(nx,ny,nz); player.vel.set(0,0,0); return true; } } }
+  p.copy(worldSpawnPoint()); player.vel.set(0,0,0);
+  return true;
+}
 var keys={}, joyVec={x:0,y:0}, input={jump:false,mine:false,place:false,crouch:false};
 function updatePlayer(dt){
-  var fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y*SET.joySens;
-  var str=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x*SET.joySens;
+  unstickPlayer();
+  /* a corrupted saved sensitivity (0/NaN) must never kill walking */
+  var joySens=isFinite(SET.joySens)?clamp(SET.joySens,.5,1.8):1;
+  var fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y*joySens;
+  var str=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x*joySens;
   var len=Math.hypot(fwd,str); if(len>1){fwd/=len;str/=len;}
   player.inWater=player.pos.y<WATER_Y-.4;
   var wantCrouch=!!(input.crouch||keys.KeyC||keys.ControlLeft);
@@ -8023,6 +8051,10 @@ var PRESETS={
    dynShadowCap caps/off-switches shadows (-1 = off), dynFx trims effects */
 var dynRes=1,dynVeg=1,dynView=1,dynShadowCap=0,dynFx=true,dynStep=0;
 function applySettings(){
+  /* repair corrupted saved control values so walking/looking never dies */
+  if(!isFinite(SET.joySens)||SET.joySens<=0)SET.joySens=1;
+  if(!isFinite(SET.sens)||SET.sens<=0)SET.sens=1;
+  if(!isFinite(SET.btn)||SET.btn<=0)SET.btn=1;
   var pr=clamp(SET.res*dynRes,.42,Math.min(1.25,devicePixelRatio||1));
   /* book p.10: menu shows the real island at low cost — capped resolution
      while in the menu, full setting once playing */
@@ -8188,11 +8220,18 @@ function bindInput(){
     knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";
     joyVec.x=dx/max; joyVec.y=dy/max; }
   joy.addEventListener("pointerdown",function(e){ e.preventDefault(); initAudio();
-    joyId=e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); });
+    joyId=e.pointerId;
+    try{ joy.setPointerCapture(e.pointerId); }catch(err){}
+    joyMove(e); });
   joy.addEventListener("pointermove",function(e){ if(e.pointerId===joyId)joyMove(e); });
   function joyEnd(e){ if(e.pointerId!==joyId)return; joyId=null; joyVec.x=joyVec.y=0;
     knob.style.transform="translate(-50%,-50%)"; }
   joy.addEventListener("pointerup",joyEnd); joy.addEventListener("pointercancel",joyEnd);
+  /* never leave movement stuck on (or dead) after focus loss / app switch */
+  window.addEventListener("blur",function(){
+    joyId=null; joyVec.x=joyVec.y=0; keys={};
+    input.jump=input.mine=input.place=input.crouch=false;
+    knob.style.transform="translate(-50%,-50%)"; });
   /* hold buttons */
   function hold(id,prop){ var b=el(id);
     b.addEventListener("pointerdown",function(e){ e.preventDefault(); initAudio();
@@ -8307,6 +8346,7 @@ function startGame(opts){
   el("settingsScreen").classList.add("hidden");
   el("hud").style.display="block";
   if(!opts.keepPosition){ player.pos.copy(worldSpawnPoint()); player.yaw=.7; player.pitch=-.05; }
+  unstickPlayer();
   player.vel.set(0,0,0);
   refreshPlayersPlate(); refreshHotbar();
   if(!opts.quiet)toast(SET.language==="en"?"Chop a tree and build before nightfall":"اكسر شجرة بالفأس، وابنِ قبل ما ييجي الليل",3600);
@@ -8921,7 +8961,7 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.024", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.025", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
   return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
@@ -8978,6 +9018,7 @@ function applySaveData(s){
     mm.x=G.marker[0]; mm.z=G.marker[1]; buildCompassMarks(); }
   G.quality=s.quality||SET.quality; SET.quality=G.quality;
   if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
+  if(typeof unstickPlayer==="function")unstickPlayer();
   if(s.yaw!=null)player.yaw=s.yaw;
   if(s.pitch!=null)player.pitch=s.pitch;
   applySettings();
