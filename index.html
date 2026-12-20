@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" href="data:," />
-<title>RustCraft</title>
+<link rel="icon" href="assets/asheland-icon.webp" />
+<title>Asheland</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#0b0e0c; }
@@ -268,6 +268,308 @@
     .chips { margin-top:9px; } #netStatus { margin-top:7px; }
     .panel { max-height:94vh; padding:14px 18px; }
   }
+
+  /* ================= premium startup / menu / settings ================= */
+  :root{
+    --rc-charcoal:#111417; --rc-charcoal2:#191d20; --rc-panel:rgba(17,20,23,.88);
+    --rc-panel2:rgba(25,29,32,.94); --rc-line:rgba(255,255,255,.16);
+    --rc-text:#f4f0e8; --rc-muted:#b9b3a7; --rc-orange:#e4572e;
+    --rc-orange2:#ff7a45; --rc-champagne:#d8b36a; --rc-green:#8fbf3f;
+    --hud-opacity:1; --hud-scale:1;
+  }
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#0b0e10}
+  button,input,select,textarea{font-family:inherit}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--rc-champagne);outline-offset:2px}
+  #toast{position:fixed;z-index:70;left:50%;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);padding:9px 18px;font-size:15px;font-weight:800;text-align:center;
+    opacity:0;transition:opacity .3s;max-width:88vw;pointer-events:none;color:var(--rc-text);
+    background:rgba(17,20,23,.92);border:1px solid rgba(255,122,69,.55);border-radius:6px;
+    box-shadow:0 14px 36px rgba(0,0,0,.55)}
+  .hidden{display:none!important}
+
+  .menuShell{position:fixed;inset:0;z-index:12;overflow:hidden;color:var(--rc-text);
+    background:linear-gradient(90deg,rgba(5,7,8,.62) 0%,rgba(5,7,8,.30) 34%,rgba(5,7,8,.04) 58%,rgba(5,7,8,.34) 100%),
+      linear-gradient(180deg,rgba(5,7,8,.34),transparent 34%,transparent 58%,rgba(5,7,8,.58));
+    opacity:1;transition:opacity .45s ease}
+  .menuShell.hidden{display:none}
+  .menuShell.loading{opacity:0;visibility:hidden;pointer-events:none}
+  .menuShell:before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 62% 42%,transparent 42%,rgba(0,0,0,.42) 100%)}
+  #menuParticles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  #menuParticles i{position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(255,190,120,.72);
+    box-shadow:0 0 8px rgba(255,122,69,.65);opacity:.18;animation:rcDrift linear infinite}
+  @keyframes rcDrift{from{transform:translate3d(0,24px,0);opacity:0}18%{opacity:.55}82%{opacity:.35}to{transform:translate3d(-54px,-110px,0);opacity:0}}
+  .menuShell.noMotion #menuParticles{display:none}
+  .menuTop{position:absolute;z-index:3;top:calc(18px + env(safe-area-inset-top,0px));left:28px;right:28px;
+    display:flex;align-items:flex-start;justify-content:space-between;direction:ltr}
+  .brand{display:flex;align-items:center;gap:14px;text-shadow:0 3px 18px #000;min-width:0}
+  .brandMark{width:56px;height:56px;flex:0 0 56px;display:block;object-fit:cover;border-radius:13px;
+    border:1px solid rgba(255,166,102,.72);box-shadow:0 12px 30px rgba(0,0,0,.52),0 0 22px rgba(228,87,46,.28)}
+  .brand h1{margin:0;font-family:"Arial Narrow","Roboto Condensed",Arial,sans-serif;font-size:clamp(38px,5.2vw,64px);
+    line-height:.9;letter-spacing:2.5px;font-weight:900;color:#fff}
+  .brand h1 span{color:var(--rc-orange2)}
+  .brand p{margin:5px 0 0;color:#e8e0d2;font-size:13px;font-weight:700;letter-spacing:.4px}
+  [dir=rtl] .brand p{direction:rtl;text-align:left}
+  .menuTopActions{display:flex;gap:9px;direction:ltr;flex:0 0 auto}
+  .iconBtn{min-width:44px;height:44px;padding:0 13px;border:1px solid var(--rc-line);border-radius:6px;
+    background:rgba(17,20,23,.72);color:#fff;font-weight:900;cursor:pointer;backdrop-filter:blur(8px)}
+  .iconBtn:hover{border-color:rgba(255,122,69,.8);color:#ffd9c9}
+  .iconBtn svg{width:21px;height:21px;display:block;margin:auto}
+
+  .menuGrid{position:absolute;z-index:2;inset:0;display:grid;direction:ltr;
+    grid-template-columns:minmax(270px,360px) 1fr minmax(250px,320px);
+    align-items:end;gap:24px;padding:118px 28px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .mainMenu{align-self:center;display:flex;flex-direction:column;gap:3px;max-width:360px}
+  [dir=rtl] .mainMenu{direction:rtl}
+  .menuBtn{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 16px;
+    border:0;border-inline-start:3px solid transparent;background:linear-gradient(90deg,rgba(10,12,13,.58),transparent);
+    color:#f7f2e9;text-align:start;cursor:pointer;transition:transform .18s,background .18s,border-color .18s}
+  [dir=rtl] .menuBtn{background:linear-gradient(-90deg,rgba(10,12,13,.58),transparent)}
+  .menuBtn svg{width:22px;height:22px;flex:0 0 22px;opacity:.88}
+  .menuBtn b{display:block;font-size:clamp(19px,2.2vw,25px);line-height:1.05;font-weight:850;letter-spacing:.2px;text-shadow:0 2px 10px #000}
+  .menuBtn small{display:block;margin-top:3px;color:#cfc7b8;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menuBtn:hover,.menuBtn:focus-visible{transform:translateX(7px);border-inline-start-color:var(--rc-orange);
+    background:linear-gradient(90deg,rgba(228,87,46,.30),rgba(10,12,13,.34) 62%,transparent)}
+  [dir=rtl] .menuBtn:hover,[dir=rtl] .menuBtn:focus-visible{transform:translateX(-7px);
+    background:linear-gradient(-90deg,rgba(228,87,46,.30),rgba(10,12,13,.34) 62%,transparent)}
+  .menuBtn.primary b{color:#fff}
+  .menuBtn.primary{border-inline-start-color:rgba(255,122,69,.75)}
+  .menuBtn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  .menuCenter{align-self:end;justify-self:center;text-align:center;max-width:460px;padding-bottom:4px}
+  .menuCenter .worldLine{display:inline-flex;gap:9px;align-items:center;padding:8px 14px;border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;background:rgba(10,12,13,.58);backdrop-filter:blur(8px);font-size:13px;font-weight:800;color:#eee5d6}
+  .statusDot{width:8px;height:8px;border-radius:50%;background:var(--rc-champagne);box-shadow:0 0 10px rgba(216,179,106,.8)}
+  .statusDot.on{background:var(--rc-green);box-shadow:0 0 10px rgba(143,191,63,.85)}
+  #landHint{margin:10px auto 0;width:fit-content}
+  .profileCard{align-self:end;background:linear-gradient(160deg,rgba(24,28,31,.88),rgba(12,14,16,.78));
+    border:1px solid var(--rc-line);border-top:2px solid rgba(255,122,69,.85);border-radius:8px;
+    padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.52);backdrop-filter:blur(12px)}
+  [dir=rtl] .profileCard{direction:rtl}
+  .profileHead{display:flex;align-items:center;gap:14px}
+  .charPreview{width:76px;height:96px;flex:0 0 76px;display:grid;place-items:end center;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 88%,rgba(255,122,69,.28),transparent 58%),linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.24));
+    border:1px solid rgba(255,255,255,.14);border-radius:6px}
+  .charPreview svg{width:68px;height:92px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
+  .profileName{font-size:22px;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+  .profileSub{margin-top:4px;color:var(--rc-muted);font-size:12.5px;font-weight:700;line-height:1.5}
+  .profileMeta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .profileMeta div{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:8px 10px;min-width:0}
+  .profileMeta span{display:block;color:var(--rc-muted);font-size:11px;font-weight:800}
+  .profileMeta b{display:block;margin-top:2px;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+  .versionLine{margin-top:12px;color:#cfc7b8;font-size:12px;font-weight:800;display:flex;justify-content:space-between;gap:10px}
+
+  .subScreen{position:absolute;z-index:5;inset:0;display:grid;place-items:center;padding:22px;
+    background:linear-gradient(90deg,rgba(5,7,8,.66),rgba(5,7,8,.28) 55%,rgba(5,7,8,.58));opacity:1;transition:opacity .25s}
+  .subScreen.hidden{display:none}
+  .gamePanel{width:min(920px,96vw);max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;
+    background:linear-gradient(155deg,rgba(27,31,34,.96),rgba(13,16,18,.94));border:1px solid var(--rc-line);
+    border-top:2px solid var(--rc-orange);border-radius:9px;box-shadow:0 30px 80px rgba(0,0,0,.66);
+    padding:22px;scrollbar-width:thin;scrollbar-color:#6b4a38 transparent}
+  .panelHead{display:flex;align-items:flex-start;gap:16px;margin-bottom:18px}
+  .panelHead h2{margin:0;font-size:clamp(26px,4vw,38px);line-height:1;font-weight:900;letter-spacing:.2px}
+  .panelHead p{margin:7px 0 0;color:var(--rc-muted);font-size:14px;line-height:1.65;max-width:680px}
+  .backBtn{flex:0 0 auto;min-height:44px;padding:0 16px;border:1px solid var(--rc-line);border-radius:6px;
+    background:rgba(255,255,255,.07);color:#fff;font-weight:900;cursor:pointer}
+  .backBtn:hover{border-color:rgba(255,122,69,.8);background:rgba(228,87,46,.18)}
+  .formGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .field{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.10);border-radius:7px;padding:14px}
+  .field.wide{grid-column:1/-1}
+  .field label,.fieldTitle{display:block;margin-bottom:9px;font-size:13px;font-weight:900;color:#eee5d6}
+  .field small{display:block;margin-top:8px;color:var(--rc-muted);font-size:12px;line-height:1.55}
+  .textInput{width:100%;min-height:50px;padding:10px 14px;border:1px solid rgba(255,255,255,.24);border-radius:6px;
+    background:rgba(5,7,8,.62);color:#fff;font-size:17px;font-weight:800}
+  .textInput.code{direction:ltr;text-align:center;letter-spacing:5px;text-transform:uppercase;font-size:21px}
+  .segmented{display:flex;flex-wrap:wrap;gap:7px}
+  .segmented button{flex:1 1 92px;min-height:46px;padding:8px 10px;border:1px solid rgba(255,255,255,.20);border-radius:6px;
+    background:rgba(255,255,255,.06);color:#f4f0e8;font-weight:900;cursor:pointer}
+  .segmented button small{display:block;margin-top:2px;color:var(--rc-muted);font-size:11px}
+  .segmented button.active{border-color:var(--rc-orange2);background:rgba(228,87,46,.24);color:#fff;box-shadow:inset 0 -2px 0 var(--rc-orange)}
+  .toggleList{display:grid;gap:8px}
+  .toggleRow{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;padding:8px 10px;
+    border:1px solid rgba(255,255,255,.10);border-radius:6px;background:rgba(0,0,0,.18)}
+  .toggleRow b{font-size:14px}.toggleRow small{display:block;color:var(--rc-muted);margin-top:2px;line-height:1.45}
+  .switch{position:relative;flex:0 0 54px;width:54px;height:30px;border:1px solid rgba(255,255,255,.28);border-radius:999px;
+    background:#2a2f33;cursor:pointer;padding:0;transition:background .18s}
+  .switch:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;
+    background:#d8d2c6;transition:transform .18s,background .18s}
+  .switch[aria-checked=true]{background:var(--rc-orange)}
+  .switch[aria-checked=true]:after{transform:translateX(24px);background:#fff}
+  [dir=rtl] .switch[aria-checked=true]:after{transform:translateX(-24px)}
+  .panelActions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .actionBtn{flex:1 1 180px;min-height:54px;padding:12px 18px;border:1px solid rgba(255,255,255,.26);border-radius:6px;
+    background:rgba(255,255,255,.08);color:#fff;font-size:16px;font-weight:900;cursor:pointer}
+  .actionBtn.primary{background:linear-gradient(180deg,#f06436,#b93a1c);border-color:#ffb59d;box-shadow:0 12px 30px rgba(0,0,0,.42)}
+  .actionBtn.danger{background:rgba(150,35,20,.28);border-color:rgba(255,120,90,.55)}
+  .actionBtn:hover{filter:brightness(1.12)}
+  .actionBtn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+  .notice{padding:12px 14px;border:1px solid rgba(216,179,106,.38);border-radius:7px;background:rgba(216,179,106,.09);
+    color:#f2e4c4;font-size:13.5px;line-height:1.65}
+  .playerList{display:grid;gap:8px;margin-top:10px}
+  .playerRow{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid rgba(255,255,255,.10);
+    border-radius:6px;background:rgba(0,0,0,.20);font-weight:850}
+  .avatarDot{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#3a4147;
+    border:2px solid rgba(255,255,255,.35);font-weight:900}
+  .playerRow small{margin-inline-start:auto;color:var(--rc-muted);font-weight:800}
+  .connectionLine{display:flex;align-items:center;gap:9px;font-weight:900;color:#f0d9a8}
+  .swatches{display:flex;flex-wrap:wrap;gap:9px}
+  .swatch{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;padding:0}
+  .swatch.active{border-color:#fff;box-shadow:0 0 0 3px var(--rc-orange)}
+  .customizeLayout{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+  .bigPreview{min-height:360px;display:grid;place-items:end center;border:1px solid rgba(255,255,255,.13);border-radius:8px;
+    background:radial-gradient(ellipse at 50% 92%,rgba(255,122,69,.30),transparent 58%),linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.30))}
+  .bigPreview svg{width:210px;height:340px;filter:drop-shadow(0 18px 22px rgba(0,0,0,.6))}
+
+  /* settings */
+  .settingsShell{position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:18px;color:var(--rc-text);
+    background:linear-gradient(90deg,rgba(4,6,7,.82),rgba(4,6,7,.52) 55%,rgba(4,6,7,.76))}
+  .settingsShell.hidden{display:none}
+  .settingsPanel{width:min(1120px,97vw);height:min(760px,calc(100dvh - 28px));display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(155deg,rgba(27,31,34,.97),rgba(12,15,17,.96));border:1px solid var(--rc-line);
+    border-top:2px solid var(--rc-orange);border-radius:9px;box-shadow:0 34px 90px rgba(0,0,0,.72)}
+  .settingsHead{display:flex;align-items:center;gap:16px;padding:18px 20px 14px;border-bottom:1px solid rgba(255,255,255,.10)}
+  .settingsHead h2{margin:0;font-size:clamp(25px,3.6vw,36px);font-weight:900}
+  .settingsHead p{margin:4px 0 0;color:var(--rc-muted);font-size:13px}
+  .settingsHead .backBtn{margin-inline-start:auto}
+  .settingsBody{flex:1;min-height:0;display:grid;grid-template-columns:218px 1fr}
+  .settingsRail{padding:16px 12px;border-inline-end:1px solid rgba(255,255,255,.10);background:rgba(0,0,0,.20);
+    display:flex;flex-direction:column;gap:6px;overflow:auto}
+  .settingsRail button{display:flex;align-items:center;gap:11px;min-height:50px;padding:10px 13px;border:1px solid transparent;
+    border-radius:6px;background:transparent;color:#e9e2d5;text-align:start;font-weight:900;cursor:pointer}
+  .settingsRail button svg{width:20px;height:20px;flex:0 0 20px}
+  .settingsRail button:hover{background:rgba(255,255,255,.06)}
+  .settingsRail button.active{border-color:rgba(255,122,69,.72);background:rgba(228,87,46,.20);color:#fff}
+  .settingsContent{overflow:auto;padding:20px;scrollbar-width:thin;scrollbar-color:#6b4a38 transparent}
+  .settingsPage{display:none}.settingsPage.active{display:block;animation:rcFade .2s ease}
+  @keyframes rcFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .settingsPage h3{margin:0 0 5px;font-size:23px}
+  .settingsPage .pageIntro{margin:0 0 16px;color:var(--rc-muted);font-size:13.5px;line-height:1.65}
+  .settingGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .settingCard{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.10);border-radius:7px;padding:14px}
+  .settingCard.wide{grid-column:1/-1}
+  .settingCard label,.settingCard .fieldTitle{margin-bottom:10px}
+  .rangeRow{display:grid;grid-template-columns:1fr 58px;align-items:center;gap:12px}
+  .rangeRow output{text-align:center;color:#f0c987;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr}
+  input[type=range]{width:100%;accent-color:var(--rc-orange);height:34px;cursor:pointer}
+  .selectInput{width:100%;min-height:48px;padding:8px 12px;border:1px solid rgba(255,255,255,.24);border-radius:6px;
+    background:#202529;color:#fff;font-weight:850}
+  .qualityRow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .qualityRow button{min-height:52px;border:1px solid rgba(255,255,255,.20);border-radius:6px;background:rgba(255,255,255,.06);
+    color:#fff;font-weight:900;cursor:pointer}
+  .qualityRow button.active{border-color:var(--rc-orange2);background:rgba(228,87,46,.26);box-shadow:inset 0 -2px 0 var(--rc-orange)}
+  .faq{display:grid;gap:9px}
+  .faq details{border:1px solid rgba(255,255,255,.11);border-radius:7px;background:rgba(255,255,255,.04);padding:13px 15px}
+  .faq summary{cursor:pointer;font-weight:900}
+  .faq p{color:var(--rc-muted);line-height:1.7;margin:10px 0 0;font-size:13.5px}
+  .mono{direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+
+  /* loading */
+  #loadScreen{z-index:40;justify-content:flex-end;align-items:stretch;text-align:start;padding:0;
+    background:linear-gradient(180deg,rgba(4,6,7,.38),transparent 38%,rgba(4,6,7,.52) 68%,rgba(4,6,7,.94));
+    transition:opacity .25s ease}
+  #loadScreen.done{display:flex;opacity:0;pointer-events:none}
+  #loadScreen.gone{display:none}
+  .loadInner{position:relative;z-index:2;width:min(1180px,100%);margin:0 auto;padding:28px 34px calc(30px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .loadBrand{position:absolute;top:calc(24px + env(safe-area-inset-top,0px));left:30px;direction:ltr;text-shadow:0 3px 18px #000}
+  .loadBrand .brandMark{width:72px;height:72px;flex-basis:72px;border-radius:17px}
+  .loadBrand h1{margin:12px 0 0;font-family:"Arial Narrow","Roboto Condensed",Arial,sans-serif;font-size:clamp(42px,7vw,76px);
+    line-height:.9;letter-spacing:3px;color:#fff}
+  .loadBrand h1 span{color:var(--rc-orange2)}
+  .loadBrand p{margin:7px 0 0;color:#e8e0d2;font-weight:750}
+  #loadTip{max-width:720px;margin:0 0 16px;color:#f1e8d8;font-size:clamp(15px,2.2vw,19px);line-height:1.65;text-shadow:0 2px 12px #000}
+  .loadMeta{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:9px}
+  #loadText{font-size:15px;font-weight:900;color:#fff;min-height:22px}
+  #loadPct{font-size:28px;font-weight:900;color:#fff;direction:ltr;font-variant-numeric:tabular-nums}
+  #loadBarWrap{width:100%;height:7px;border:0;border-radius:99px;background:rgba(255,255,255,.24);overflow:hidden}
+  #loadBar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#b93a1c,var(--rc-orange2),var(--rc-champagne));transition:width .28s ease}
+  .loadFoot{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:13px;color:#cfc7b8;font-size:12.5px;font-weight:800}
+  #skipCinematicBtn{min-height:42px;padding:0 16px;border:1px solid rgba(255,255,255,.28);border-radius:6px;
+    background:rgba(17,20,23,.72);color:#fff;font-weight:900;cursor:pointer}
+  #skipCinematicBtn:hover{border-color:var(--rc-orange2)}
+
+  /* pause + HUD preferences */
+  .pausePanel{width:min(520px,94vw);text-align:start}
+  .pausePanel .panelActions{display:grid;grid-template-columns:1fr 1fr}
+  .pausePanel .actionBtn.primary{grid-column:1/-1}
+  #hud{opacity:var(--hud-opacity)}
+  body.hudMinimal #stats,body.hudMinimal #quest,body.hudMinimal #playersPlate,body.hudMinimal #compass{display:none!important}
+  body.hudHidden #stats,body.hudHidden #quest,body.hudHidden #playersPlate,body.hudHidden #compass,
+  body.hudHidden #vitals,body.hudHidden #hotbar,body.hudHidden #cross{display:none!important}
+  #cross{width:var(--cross-size,22px);height:var(--cross-size,22px);opacity:var(--cross-opacity,.92)}
+  #cross:before,#cross:after{background:var(--cross-color,#fff)}
+  body.crossDot #cross:before{width:5px;height:5px;border-radius:50%;top:50%;transform:translate(-50%,-50%)}
+  body.crossDot #cross:after{display:none}
+  body.crossCircle #cross{border:2px solid var(--cross-color,#fff);border-radius:50%;box-shadow:0 0 4px #000}
+  body.crossCircle #cross:before,body.crossCircle #cross:after{display:none}
+  body.hudLeftHanded #joy{left:auto;right:18px;transform-origin:bottom right}
+  body.hudLeftHanded #actions{right:auto;left:16px;transform-origin:bottom left}
+  body.hudLeftHanded #sideBtns{left:auto;right:18px;transform-origin:bottom right}
+  body.hudCompact #joy{width:104px;height:104px}
+  body.hudCompact .tbtn{width:50px;height:50px}
+  body.hudCompact #mineBtn{width:62px;height:62px}
+
+  @media (max-width:980px){
+    .menuGrid{grid-template-columns:minmax(250px,330px) 1fr;padding-inline:20px}
+    .profileCard{position:absolute;top:96px;right:20px;width:252px;padding:12px}
+    .profileCard .charPreview{width:56px;height:72px;flex-basis:56px}
+    .profileCard .charPreview svg{width:50px;height:68px}
+    .profileName{font-size:18px}
+    .profileMeta{margin-top:9px}
+    .menuCenter{display:none}
+    .settingsBody{grid-template-columns:178px 1fr}
+  }
+  @media (max-width:700px){
+    .menuTop{left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px))}
+    .brand{gap:9px}
+    .brandMark{width:40px;height:40px;flex-basis:40px;border-radius:10px}
+    .brand h1{font-size:29px;letter-spacing:1px}.brand p{display:none}
+    .menuTopActions{gap:6px}.iconBtn{min-width:40px;height:40px;padding:0 9px}
+    .profileCard{top:66px;right:16px;width:218px;padding:10px}
+    .profileCard .charPreview{width:46px;height:60px;flex-basis:46px}
+    .profileCard .charPreview svg{width:42px;height:58px}
+    .profileName{font-size:16px}.profileSub{font-size:11px}
+    .profileMeta{grid-template-columns:1fr 1fr;gap:6px}
+    .profileMeta div{padding:6px 8px}.profileMeta b{font-size:12px}
+    .versionLine{margin-top:8px;font-size:11px}
+    .menuGrid{grid-template-columns:1fr;align-items:end;padding:92px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .mainMenu{align-self:end;max-width:430px;width:100%}
+    .menuBtn{min-height:46px;padding-block:6px}.menuBtn b{font-size:20px}.menuBtn small{display:none}
+    .subScreen{padding:10px}.gamePanel{padding:16px;max-height:calc(100dvh - 20px)}
+    .formGrid,.settingGrid{grid-template-columns:1fr}
+    .customizeLayout{grid-template-columns:1fr}.bigPreview{min-height:270px}.bigPreview svg{height:260px;width:165px}
+    .settingsShell{padding:8px}.settingsPanel{height:calc(100dvh - 16px)}
+    .settingsBody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    .settingsRail{flex-direction:row;flex-wrap:wrap;border-inline-end:0;border-bottom:1px solid rgba(255,255,255,.10);padding:10px}
+    .settingsRail button{flex:1 1 30%;min-height:42px;justify-content:center;padding:7px}
+    .settingsRail button svg{display:none}
+    .settingsContent{padding:15px}
+    .loadBrand{left:18px}.loadInner{padding-inline:18px}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    .menuTop{top:calc(10px + env(safe-area-inset-top,0px));left:20px;right:20px}
+    .brandMark{width:42px;height:42px;flex-basis:42px;border-radius:10px}
+    .brand h1{font-size:36px}.brand p{font-size:11px;margin-top:2px}
+    .iconBtn{min-width:40px;height:40px}
+    .menuGrid{padding:76px 20px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));gap:16px}
+    .mainMenu{gap:1px}.menuBtn{min-height:40px;padding-block:4px}.menuBtn b{font-size:19px}.menuBtn small{display:none}
+    .menuBtn svg{width:19px;height:19px;flex-basis:19px}
+    .profileCard{padding:12px}.charPreview{width:58px;height:72px;flex-basis:58px}.charPreview svg{width:52px;height:70px}
+    .profileName{font-size:18px}.profileMeta{margin-top:9px}.profileMeta div{padding:6px 8px}
+    .versionLine{margin-top:8px}
+    .subScreen{padding:10px}.gamePanel{max-height:calc(100dvh - 20px);padding:16px}
+    .panelHead{margin-bottom:12px}.panelHead h2{font-size:28px}.panelHead p{font-size:12.5px}
+    .field{padding:11px}.textInput{min-height:44px}.segmented button{min-height:42px}
+    .settingsShell{padding:8px}.settingsPanel{height:calc(100dvh - 16px)}
+    .settingsHead{padding:11px 15px}.settingsHead h2{font-size:26px}.settingsHead p{display:none}
+    .settingsRail button{min-height:42px}.settingsContent{padding:14px}
+    .loadBrand{top:14px;left:20px}.loadBrand h1{font-size:44px}.loadBrand p{display:none}
+    .loadInner{padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #loadTip{margin-bottom:10px;font-size:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #menuParticles{display:none}.menuBtn,.subScreen,.menuShell,#loadScreen{transition:none}
+    .settingsPage.active{animation:none}
+  }
+
 </style>
 </head>
 <body>
@@ -308,7 +610,6 @@
   <div id="hitmark"></div>
   <div id="mineBar"><div id="mineFill"></div></div>
   <div id="targetName"></div>
-  <div id="toast" class="plate"></div>
 
   <div id="joy"><div id="joyKnob"></div></div>
   <div id="sideBtns">
@@ -346,30 +647,197 @@
   <div id="hotbar"></div>
 </div>
 <div id="dmg"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<div class="overlay" id="startScreen">
-  <h1 class="logo">RUST<em>CRAFT</em></h1>
-  <p class="tag">جزيرة بقاء واقعية — ابنِ، اصطد، واصمد</p>
-  <p class="sub">انزل على شط جزيرة مهجورة: غابات صنوبر وجبال وبحيرات وكهوف ومدينة مدمّرة ومصنع وقاعدة عسكرية.
-     اقطع الشجر واكسر الصخر واصنع أدواتك، ابنِ قاعدتك بأساسات وجدران وأبواب وسقوف وطوّرها للمعدن،
-     كُل واشرب واطبخ على النار، واصمد بالليل والمطر والعواصف ضد الذئاب والدببة.</p>
-  <div class="joinbox">
-    <div class="row"><input id="nameInput" value="عمّار" maxlength="16" aria-label="اسمك" placeholder="اسمك"></div>
-    <div class="row">
-      <input id="roomInput" maxlength="8" aria-label="كود الغرفة" placeholder="كود الغرفة">
-      <button class="smallbtn" id="newRoomBtn">كود جديد</button>
-      <button class="smallbtn" id="copyRoomBtn">انسخ الكود</button>
+<div class="menuShell loading" id="startScreen">
+  <div id="menuParticles" aria-hidden="true"></div>
+  <header class="menuTop">
+    <div class="brand"><img class="brandMark" src="assets/asheland-icon.webp" alt="Asheland"><div>
+      <h1>ASHE<span>LAND</span></h1><p data-i18n="tagline">جزيرة بقاء قاسية — ابنِ، اصطد، واصمد</p>
+    </div></div>
+    <div class="menuTopActions">
+      <button class="iconBtn" id="menuLangBtn" aria-label="Language">EN</button>
+      <button class="iconBtn" id="menuSettingsTop" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2z"/></svg></button>
     </div>
-  </div>
-  <button class="bigbtn" id="playOnlineBtn">العب أونلاين مع رفقاتك</button>
-  <button class="soloBtn" id="playSoloBtn">العب لحالك (مع بوتات)</button>
-  <div id="netStatus">شارك كود الغرفة مع رفقاتك ليدخلوا نفس العالم</div>
-  <div id="landHint">دوّر موبايلك بالعرض — اللعبة أحلى وأسهل هيك</div>
-  <div id="versionLabel"></div>
-  <div class="chips">
-    <span>جزيرة ثلاثية الأبعاد واقعية</span><span>العب بالعرض</span><span>عصا التحكم: مشي</span><span>اسحب: نظر</span><span>فأس: كسر وضرب</span>
-    <span>مكعب: بناء مع معاينة</span><span>يد: شرب وصيد وطبخ وباب</span><span>كمبيوتر: WASD + فأرة · R تفاعل · C انحناء</span>
-  </div>
+  </header>
+
+  <main class="menuGrid" id="mainMenuView">
+    <nav class="mainMenu" aria-label="Main menu">
+      <button class="menuBtn primary" id="menuNewBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span><b data-i18n="newGame">لعبة جديدة</b><small data-i18n="newGameSub">عالم جديد على جزيرتك</small></span></button>
+      <button class="menuBtn" id="menuContinueBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span><b data-i18n="continue">تابع</b><small id="continueSub" data-i18n="noSave">لا يوجد عالم محفوظ بعد</small></span></button>
+      <button class="menuBtn" id="menuMultiBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.7-3.4 2.7-5 5.5-5s4.8 1.6 5.5 5M16 5.4a3.2 3.2 0 0 1 0 5.9M17.5 15.4c1.7.7 2.7 2.2 3.1 4.6"/></svg><span><b data-i18n="multiplayer">اللعب الجماعي</b><small data-i18n="multiSub">أنشئ غرفة أو ادخل غرفة صديق</small></span></button>
+      <button class="menuBtn" id="menuJoinBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.2 1.1M14 10a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.2-1.1"/></svg><span><b data-i18n="joinFriend">انضم لصديق</b><small data-i18n="joinSub">أدخل كود الغرفة مباشرة</small></span></button>
+      <button class="menuBtn" id="menuSettingsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2z"/></svg><span><b data-i18n="settings">الإعدادات</b><small data-i18n="settingsSub">الرسومات والتحكم والصوت</small></span></button>
+      <button class="menuBtn" id="menuCustomizeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.2-6 7-6s6.2 2 7 6"/></svg><span><b data-i18n="customize">تخصيص الشخصية</b><small data-i18n="customizeSub">الاسم والملابس والمظهر</small></span></button>
+      <button class="menuBtn" id="menuExitBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/></svg><span><b data-i18n="exit">خروج</b><small data-i18n="exitSub">إغلاق اللعبة</small></span></button>
+    </nav>
+    <section class="menuCenter" aria-live="polite">
+      <div class="worldLine"><span class="statusDot" id="menuStatusDot"></span><span id="menuWorldLine">الجزيرة جاهزة</span></div>
+      <div id="landHint" data-i18n="landscapeHint">دوّر موبايلك بالعرض — اللعبة أحلى وأسهل هيك</div>
+    </section>
+    <aside class="profileCard" aria-label="Player profile">
+      <div class="profileHead">
+        <div class="charPreview"><svg class="survivorSvg" viewBox="0 0 160 250" role="img" aria-label="Character preview">
+<ellipse cx="80" cy="238" rx="48" ry="9" fill="rgba(0,0,0,.45)"/>
+<path d="M55 132 L48 224 L69 224 L77 151 L86 224 L108 224 L101 132 Z" fill="#4a4238"/>
+<path d="M43 220 h31 v13 H38 z M84 220 h31 l6 13 H84 z" fill="#211d19"/>
+<path d="M47 72 Q80 55 113 72 L105 142 Q80 153 55 142 Z" class="svgJacket" fill="#b03a26"/>
+<path d="M58 78 Q80 69 102 78 L98 137 Q80 144 62 137 Z" fill="#5d6136" opacity=".88"/>
+<path d="M50 76 L28 137 L45 145 L61 101 Z M110 76 L132 137 L115 145 L99 101 Z" class="svgJacket" fill="#b03a26"/>
+<circle cx="36" cy="148" r="10" class="svgSkin" fill="#c98e64"/><circle cx="124" cy="148" r="10" class="svgSkin" fill="#c98e64"/>
+<rect x="56" y="134" width="48" height="12" rx="3" fill="#2c2620"/>
+<circle cx="80" cy="43" r="27" class="svgSkin" fill="#c98e64"/>
+<path d="M58 55 Q80 82 102 55 L96 76 Q80 88 64 76 Z" fill="#3a2a1c"/>
+<circle cx="70" cy="42" r="3" fill="#181008"/><circle cx="90" cy="42" r="3" fill="#181008"/>
+<path d="M52 34 Q58 8 80 8 Q104 8 108 34 L52 34 Z" class="svgCap" fill="#5d6136"/>
+<path d="M48 34 Q80 25 116 34 Q112 43 80 41 Q52 43 48 34Z" class="svgCap" fill="#5d6136"/>
+<path d="M126 126 L146 205" stroke="#8a683d" stroke-width="8" stroke-linecap="round"/>
+<path d="M137 116 L160 128 L151 149 L128 139 Z" fill="#9aa2a6"/>
+</svg></div>
+        <div><div class="profileName" id="profileName">عمّار</div>
+        <div class="profileSub" id="profileSub">ناجي على الجزيرة</div></div>
+      </div>
+      <div class="profileMeta">
+        <div><span data-i18n="currentWorld">العالم الحالي</span><b id="profileWorld">جزيرة أشلاند</b></div>
+        <div><span data-i18n="survivalDay">يوم البقاء</span><b id="profileDay">1</b></div>
+        <div><span data-i18n="graphics">الرسومات</span><b id="profileQuality">متوسطة</b></div>
+        <div><span data-i18n="connection">الاتصال</span><b id="profileConnection">غير متصل</b></div>
+      </div>
+      <div class="versionLine"><span>Asheland</span><span id="versionLabel"></span></div>
+    </aside>
+  </main>
+
+  <section class="subScreen hidden" id="newGameScreen" aria-label="New game">
+    <div class="gamePanel">
+      <div class="panelHead"><div><h2 data-i18n="newWorld">عالم جديد</h2>
+        <p data-i18n="newWorldIntro">اختر ظروف النجاة قبل ما تنزل على الشط. الخيارات بتأثر فعلياً على الجوع والعطش والضرر وحدود الجزيرة.</p></div>
+        <button class="backBtn" data-back-menu data-i18n="back">رجوع</button></div>
+      <div class="formGrid">
+        <div class="field wide"><label for="worldNameInput" data-i18n="worldName">اسم العالم</label>
+          <input class="textInput" id="worldNameInput" maxlength="32" value="جزيرة أشلاند"></div>
+        <div class="field"><span class="fieldTitle" data-i18n="worldSize">حجم العالم</span>
+          <div class="segmented" id="worldSizeSeg">
+            <button data-value="small"><span data-i18n="small">صغير</span><small>128 × 128</small></button>
+            <button data-value="standard" class="active"><span data-i18n="standard">قياسي</span><small>160 × 160</small></button>
+            <button data-value="large"><span data-i18n="large">كبير</span><small>192 × 192</small></button>
+          </div><small data-i18n="worldSizeHelp">الحجم يحدد منطقة الاستكشاف الآمنة حول قلب الجزيرة.</small></div>
+        <div class="field"><span class="fieldTitle" data-i18n="difficulty">الصعوبة</span>
+          <div class="segmented" id="difficultySeg">
+            <button data-value="relaxed" data-i18n="relaxed">هادئة</button>
+            <button data-value="normal" class="active" data-i18n="normal">عادية</button>
+            <button data-value="hard" data-i18n="hard">قاسية</button>
+            <button data-value="survival" data-i18n="survival">بقاء</button>
+          </div><small data-i18n="difficultyHelp">الصعوبة تغيّر الضرر وسرعة الجوع والعطش.</small></div>
+        <div class="field"><span class="fieldTitle" data-i18n="survivalSettings">إعدادات البقاء</span>
+          <div class="toggleList">
+            <div class="toggleRow"><span><b data-i18n="hungerThirst">الجوع والعطش</b><small data-i18n="hungerThirstHelp">لازم تاكل وتشرب لتعيش</small></span><button class="switch" id="optNeeds" role="switch" aria-checked="true" aria-label="Hunger and thirst"></button></div>
+            <div class="toggleRow"><span><b data-i18n="coldNights">برد الليل</b><small data-i18n="coldHelp">النار والجاكيت بيحمّوك</small></span><button class="switch" id="optCold" role="switch" aria-checked="true" aria-label="Cold nights"></button></div>
+            <div class="toggleRow"><span><b data-i18n="hostileWildlife">حيوانات خطرة</b><small data-i18n="hostileHelp">ذئاب ودببة عدائية</small></span><button class="switch" id="optHostile" role="switch" aria-checked="true" aria-label="Hostile wildlife"></button></div>
+            <div class="toggleRow"><span><b data-i18n="botSurvivors">ناجون بوتات</b><small data-i18n="botsHelp">سالم وليلى بيتجولوا معك</small></span><button class="switch" id="optBots" role="switch" aria-checked="true" aria-label="Bot survivors"></button></div>
+          </div></div>
+        <div class="field"><span class="fieldTitle" data-i18n="startingConditions">ظروف البداية</span>
+          <label for="startTimeSelect" data-i18n="startTime">وقت البداية</label>
+          <select class="selectInput" id="startTimeSelect">
+            <option value="0.34" data-i18n="morning">الصبح</option><option value="0.48" data-i18n="noon">الظهر</option>
+            <option value="0.68" data-i18n="dusk">قبل الغروب</option><option value="0.82" data-i18n="night">الليل</option>
+          </select>
+          <label for="startKitSelect" style="margin-top:12px" data-i18n="startingKit">عدّة البداية</label>
+          <select class="selectInput" id="startKitSelect">
+            <option value="basic" data-i18n="basicKit">أساسية</option><option value="builder" data-i18n="builderKit">بنّاء</option>
+            <option value="survivor" data-i18n="survivorKit">ناجي مجهّز</option>
+          </select>
+          <label for="spawnSelect" style="margin-top:12px" data-i18n="spawnPoint">نقطة النزول</label>
+          <select class="selectInput" id="spawnSelect">
+            <option value="beach" data-i18n="beach">الشط</option><option value="town" data-i18n="townEdge">طرف المدينة</option>
+            <option value="factory" data-i18n="factoryEdge">قرب المصنع</option>
+          </select></div>
+      </div>
+      <div class="notice" id="newGameWarning" style="margin-top:14px" data-i18n="newGameWarning">إنشاء عالم جديد بيستبدل الحفظ الحالي بعد التأكيد.</div>
+      <div class="panelActions">
+        <button class="actionBtn" data-back-menu data-i18n="back">رجوع</button>
+        <button class="actionBtn primary" id="createWorldBtn" data-i18n="createWorld">أنشئ العالم والعب</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="subScreen hidden" id="multiplayerScreen" aria-label="Multiplayer">
+    <div class="gamePanel">
+      <div class="panelHead"><div><h2 data-i18n="multiplayer">اللعب الجماعي</h2>
+        <p data-i18n="multiIntro">أنشئ غرفة وشارك الكود، أو ادخل كود صديقك. الاتصال بيبدأ هون قبل دخول العالم.</p></div>
+        <button class="backBtn" data-back-menu data-i18n="back">رجوع</button></div>
+      <div class="formGrid">
+        <div class="field">
+          <label for="nameInput" data-i18n="displayName">اسم العرض</label>
+          <input class="textInput" id="nameInput" value="عمّار" maxlength="16">
+          <label for="roomInput" style="margin-top:14px" data-i18n="roomCode">كود الغرفة</label>
+          <input class="textInput code" id="roomInput" maxlength="8" autocomplete="off" placeholder="ABC12">
+          <div class="panelActions">
+            <button class="actionBtn" id="newRoomBtn" data-i18n="newCode">كود جديد</button>
+            <button class="actionBtn" id="copyRoomBtn" data-i18n="inviteFriends">انسخ الدعوة</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="fieldTitle" data-i18n="connectionStatus">حالة الاتصال</span>
+          <div class="connectionLine"><span class="statusDot" id="multiStatusDot"></span><span id="netStatus">غير متصل</span></div>
+          <small data-i18n="multiHelp">إذا ما اتصلت الغرفة، فيك تدخل العالم ورح تضل اللعبة تحاول بالخلفية.</small>
+          <span class="fieldTitle" style="margin-top:16px" data-i18n="players">اللاعبون</span>
+          <div class="playerList" id="multiPlayerList"></div>
+        </div>
+      </div>
+      <div class="panelActions">
+        <button class="actionBtn" id="createRoomBtn" data-i18n="createRoom">أنشئ غرفة</button>
+        <button class="actionBtn" id="joinRoomBtn" data-i18n="joinRoom">انضم للغرفة</button>
+        <button class="actionBtn primary" id="enterWorldBtn" data-i18n="enterWorld">ادخل العالم</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="subScreen hidden" id="customizeScreen" aria-label="Customize character">
+    <div class="gamePanel">
+      <div class="panelHead"><div><h2 data-i18n="customize">تخصيص الشخصية</h2>
+        <p data-i18n="customizeIntro">غيّر الاسم ولون الجاكيت والقبعة ولون البشرة. المظهر بينشاف عند رفقاتك بالغرفة وبإيدك داخل اللعبة.</p></div>
+        <button class="backBtn" data-back-menu data-i18n="back">رجوع</button></div>
+      <div class="customizeLayout">
+        <div class="bigPreview"><svg class="survivorSvg" viewBox="0 0 160 250" role="img" aria-label="Character preview">
+<ellipse cx="80" cy="238" rx="48" ry="9" fill="rgba(0,0,0,.45)"/>
+<path d="M55 132 L48 224 L69 224 L77 151 L86 224 L108 224 L101 132 Z" fill="#4a4238"/>
+<path d="M43 220 h31 v13 H38 z M84 220 h31 l6 13 H84 z" fill="#211d19"/>
+<path d="M47 72 Q80 55 113 72 L105 142 Q80 153 55 142 Z" class="svgJacket" fill="#b03a26"/>
+<path d="M58 78 Q80 69 102 78 L98 137 Q80 144 62 137 Z" fill="#5d6136" opacity=".88"/>
+<path d="M50 76 L28 137 L45 145 L61 101 Z M110 76 L132 137 L115 145 L99 101 Z" class="svgJacket" fill="#b03a26"/>
+<circle cx="36" cy="148" r="10" class="svgSkin" fill="#c98e64"/><circle cx="124" cy="148" r="10" class="svgSkin" fill="#c98e64"/>
+<rect x="56" y="134" width="48" height="12" rx="3" fill="#2c2620"/>
+<circle cx="80" cy="43" r="27" class="svgSkin" fill="#c98e64"/>
+<path d="M58 55 Q80 82 102 55 L96 76 Q80 88 64 76 Z" fill="#3a2a1c"/>
+<circle cx="70" cy="42" r="3" fill="#181008"/><circle cx="90" cy="42" r="3" fill="#181008"/>
+<path d="M52 34 Q58 8 80 8 Q104 8 108 34 L52 34 Z" class="svgCap" fill="#5d6136"/>
+<path d="M48 34 Q80 25 116 34 Q112 43 80 41 Q52 43 48 34Z" class="svgCap" fill="#5d6136"/>
+<path d="M126 126 L146 205" stroke="#8a683d" stroke-width="8" stroke-linecap="round"/>
+<path d="M137 116 L160 128 L151 149 L128 139 Z" fill="#9aa2a6"/>
+</svg></div>
+        <div class="formGrid" style="grid-template-columns:1fr">
+          <div class="field"><label for="customNameInput" data-i18n="displayName">اسم العرض</label>
+            <input class="textInput" id="customNameInput" maxlength="16" value="عمّار"></div>
+          <div class="field"><span class="fieldTitle" data-i18n="jacketColor">لون الجاكيت</span><div class="swatches" id="jacketSwatches"></div></div>
+          <div class="field"><span class="fieldTitle" data-i18n="capColor">لون القبعة</span><div class="swatches" id="capSwatches"></div></div>
+          <div class="field"><span class="fieldTitle" data-i18n="skinTone">لون البشرة</span><div class="swatches" id="skinSwatches"></div></div>
+        </div>
+      </div>
+      <div class="panelActions"><button class="actionBtn primary" id="customDoneBtn" data-i18n="done">تم</button></div>
+    </div>
+  </section>
+
+  <section class="subScreen hidden" id="exitScreen" aria-label="Exit game">
+    <div class="gamePanel" style="width:min(520px,94vw)">
+      <div class="panelHead"><div><h2 data-i18n="exitTitle">تطلع من اللعبة؟</h2>
+        <p data-i18n="exitIntro">رح ينحفظ عالمك وإعداداتك قبل الخروج.</p></div></div>
+      <div class="panelActions">
+        <button class="actionBtn" data-back-menu data-i18n="stay">ابقى</button>
+        <button class="actionBtn danger" id="confirmExitBtn" data-i18n="exit">خروج</button>
+      </div>
+      <p class="notice hidden" id="exitFallback" style="margin-top:14px" data-i18n="exitFallback">المتصفح منع الإغلاق التلقائي. فيك تسكّر التطبيق أو التبويب هلق، وحفظك جاهز.</p>
+    </div>
+  </section>
 </div>
 
 <div class="overlay hidden" id="craftScreen" style="justify-content:center;background:rgba(5,8,7,.55)">
@@ -383,50 +851,159 @@
   </div>
 </div>
 
-<div class="overlay hidden" id="pauseScreen" style="justify-content:center;background:rgba(5,8,7,.55)">
-  <div class="panel">
-    <h2>إيقاف مؤقت</h2>
-    <p>اكسر بالفأس، ابنِ بالمكعب المختار تحت، اصنع من زر المطرقة، وكُل واشرب قبل ما ينهار جسمك.
-       زر اليد: اشرب من المي، اصطد سمك بالرمح، اطبخ على نار المخيم، افتح الباب، وطوّر الجدران.
-       بالليل الذئاب بتيجي — نار المخيم والمعدن والجاكيت بيحمّوك.</p>
-    <p style="margin-bottom:2px"><b>جودة الرسومات</b> (للهواتف الضعيفة اختار خفيفة)</p>
-    <div class="qrow">
-      <button data-quality="low">خفيفة</button>
-      <button data-quality="medium">متوسطة</button>
-      <button data-quality="high">عالية</button>
-      <button data-quality="ultra">ألترا</button>
+<div class="overlay hidden" id="pauseScreen" style="justify-content:center;background:rgba(5,8,7,.58)">
+  <div class="panel pausePanel">
+    <h2 data-i18n="paused">إيقاف مؤقت</h2>
+    <p id="pauseWorldLine">جزيرة أشلاند</p>
+    <div class="panelActions">
+      <button class="actionBtn primary" id="resumeBtn" data-i18n="resume">كمّل لعب</button>
+      <button class="actionBtn" id="pauseSettingsBtn" data-i18n="settings">الإعدادات</button>
+      <button class="actionBtn" id="saveNowBtn" data-i18n="saveNow">احفظ هلق</button>
+      <button class="actionBtn" id="landscapeBtn" data-i18n="landscape">ملء الشاشة بالعرض</button>
+      <button class="actionBtn" id="respawnBtn" data-i18n="respawn">ارجع لنقطة البداية</button>
+      <button class="actionBtn" id="mainMenuBtn" data-i18n="mainMenu">القائمة الرئيسية</button>
     </div>
-    <div class="setrow"><span>دقة العرض</span><input type="range" id="setRes" min="45" max="125" step="5" aria-label="دقة العرض"><span class="val" id="setResVal"></span></div>
-    <div class="setrow"><span>مسافة الرؤية</span><input type="range" id="setView" min="70" max="230" step="5" aria-label="مسافة الرؤية"><span class="val" id="setViewVal"></span></div>
-    <div class="setrow"><span>كثافة العشب</span><input type="range" id="setVeg" min="0" max="100" step="5" aria-label="كثافة العشب"><span class="val" id="setVegVal"></span></div>
-    <div class="setrow"><span>الظلال</span><select id="setShadow" aria-label="جودة الظلال">
-      <option value="0">بدون</option><option value="512">خفيفة</option>
-      <option value="1024">متوسطة</option><option value="2048">عالية</option></select><span class="val"></span></div>
-    <div class="setrow"><span>الخامات</span><select id="setTex" aria-label="جودة الخامات">
-      <option value="0">خفيفة</option><option value="1">متوسطة</option>
-      <option value="2">واقعية كاملة</option></select><span class="val"></span></div>
-    <div class="setrow"><span>حد الإطارات</span><select id="setFps" aria-label="حد الإطارات">
-      <option value="30">30</option><option value="45">45</option>
-      <option value="60">60</option><option value="0">بدون حد</option></select><span class="val"></span></div>
-    <div class="setrow"><span>حساسية النظر</span><input type="range" id="setSens" min="40" max="220" step="10" aria-label="حساسية النظر"><span class="val" id="setSensVal"></span></div>
-    <div class="setrow"><span>حجم الأزرار</span><input type="range" id="setBtn" min="80" max="135" step="5" aria-label="حجم الأزرار"><span class="val" id="setBtnVal"></span></div>
-    <p id="perfLine" style="margin:10px 0 2px;font-size:12px;opacity:.75" dir="ltr"></p>
-    <p style="margin:14px 0 2px"><b>الصوت</b> (أصوات حقيقية مسجّلة)</p>
-    <div class="volrow">
-      <input type="range" id="volSlider" min="0" max="100" value="90" aria-label="مستوى الصوت">
-      <button id="muteBtn">كتم</button>
-    </div>
-    <div class="rowbtns" style="margin-top:10px">
-      <button id="landscapeBtn">ملء الشاشة بالعرض</button>
-    </div>
-    <p id="pauseVersion" style="margin:12px 0 2px"></p>
+    <p id="pauseVersion" style="margin:14px 0 2px"></p>
     <p id="updateStatus" style="margin:0"></p>
-    <div class="rowbtns">
-      <button id="checkUpdateBtn">تحقق من التحديثات</button>
+  </div>
+</div>
+
+
+<div class="settingsShell hidden" id="settingsScreen" aria-label="Settings">
+  <div class="settingsPanel">
+    <div class="settingsHead">
+      <div><h2 data-i18n="settings">الإعدادات</h2><p data-i18n="settingsIntro">كل تغيير بينطبق فوراً وبينحفظ على جهازك.</p></div>
+      <button class="backBtn" id="settingsBackBtn" data-i18n="back">رجوع</button>
     </div>
-    <div class="rowbtns">
-      <button class="primary" id="resumeBtn">كمّل لعب</button>
-      <button id="respawnBtn">ارجع لنقطة البداية</button>
+    <div class="settingsBody">
+      <nav class="settingsRail" aria-label="Settings categories">
+        <button data-settings-page="graphics" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-i18n="graphics">الرسومات</span></button>
+        <button data-settings-page="controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9h4M8 7v4M15 10h.01M18 13h.01M7 5h10a5 5 0 0 1 5 5v3a4 4 0 0 1-7 2.6L13.6 14h-3.2L9 15.6A4 4 0 0 1 2 13v-3a5 5 0 0 1 5-5z"/></svg><span data-i18n="controls">التحكم</span></button>
+        <button data-settings-page="audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span data-i18n="audio">الصوت</span></button>
+        <button data-settings-page="gameplay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span data-i18n="gameplay">أسلوب اللعب</span></button>
+        <button data-settings-page="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.2-6 7-6s6.2 2 7 6"/></svg><span data-i18n="accountPrivacy">الحساب والخصوصية</span></button>
+        <button data-settings-page="support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9.8-.9 1.7M12 17h.01"/></svg><span data-i18n="support">الدعم</span></button>
+      </nav>
+      <div class="settingsContent">
+        <section class="settingsPage active" data-page="graphics">
+          <h3 data-i18n="graphics">الرسومات</h3><p class="pageIntro" data-i18n="graphicsIntro">اختر مستوى جاهز أو عدّل كل عنصر. الجودة التكيفية بتخفف الحمل إذا نزلت الإطارات.</p>
+          <div class="settingGrid">
+            <div class="settingCard wide"><span class="fieldTitle" data-i18n="qualityPreset">مستوى الجودة</span>
+              <div class="qualityRow">
+                <button data-quality="low" data-i18n="low">خفيفة</button><button data-quality="medium" data-i18n="medium">متوسطة</button>
+                <button data-quality="high" data-i18n="high">عالية</button><button data-quality="ultra" data-i18n="ultra">ألترا</button>
+              </div><p id="perfLine" class="mono" style="margin:10px 0 0;opacity:.75"></p></div>
+            <div class="settingCard"><label for="setRes" data-i18n="resolutionScale">دقة العرض</label><div class="rangeRow"><input type="range" id="setRes" min="45" max="125" step="5"><output id="setResVal"></output></div></div>
+            <div class="settingCard"><label for="setView" data-i18n="viewDistance">مسافة الرؤية</label><div class="rangeRow"><input type="range" id="setView" min="70" max="230" step="5"><output id="setViewVal"></output></div></div>
+            <div class="settingCard"><label for="setVeg" data-i18n="vegetationDensity">كثافة النباتات</label><div class="rangeRow"><input type="range" id="setVeg" min="0" max="100" step="5"><output id="setVegVal"></output></div></div>
+            <div class="settingCard"><label for="setFps" data-i18n="fpsLimit">حد الإطارات</label>
+              <select class="selectInput" id="setFps"><option value="30">30 FPS</option><option value="45">45 FPS</option><option value="60">60 FPS</option><option value="0" data-i18n="unlimited">بدون حد</option></select></div>
+            <div class="settingCard"><label for="setShadow" data-i18n="shadowQuality">جودة الظلال</label>
+              <select class="selectInput" id="setShadow"><option value="0" data-i18n="off">بدون</option><option value="512" data-i18n="low">خفيفة</option><option value="1024" data-i18n="medium">متوسطة</option><option value="2048" data-i18n="high">عالية</option></select></div>
+            <div class="settingCard"><label for="setTex" data-i18n="textureQuality">جودة الخامات</label>
+              <select class="selectInput" id="setTex"><option value="0" data-i18n="low">خفيفة</option><option value="1" data-i18n="medium">متوسطة</option><option value="2" data-i18n="fullRealistic">واقعية كاملة</option></select></div>
+            <div class="settingCard"><label for="setAA" data-i18n="antiAliasing">تنعيم الحواف</label>
+              <select class="selectInput" id="setAA"><option value="auto" data-i18n="auto">تلقائي</option><option value="on" data-i18n="on">تشغيل</option><option value="off" data-i18n="off">إيقاف</option></select>
+              <small data-i18n="aaHelp">بينطبق عند إعادة تشغيل اللعبة حتى ما ينقطع عالمك.</small></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="motionEffects">المؤثرات الحركية</span>
+              <div class="toggleRow"><span><b data-i18n="cameraMotion">حركة الكاميرا والجسيمات</b><small data-i18n="motionHelp">اهتزاز المشي وحركة القائمة والأوراق</small></span>
+              <button class="switch" id="setMotion" role="switch" aria-checked="true" aria-label="Motion effects"></button></div></div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-page="controls">
+          <h3 data-i18n="controls">التحكم</h3><p class="pageIntro" data-i18n="controlsIntro">اضبط النظر والعصا والأزرار على مقاس إيدك وشاشتك.</p>
+          <div class="settingGrid">
+            <div class="settingCard"><label for="setSens" data-i18n="cameraSensitivity">حساسية الكاميرا</label><div class="rangeRow"><input type="range" id="setSens" min="40" max="220" step="10"><output id="setSensVal"></output></div></div>
+            <div class="settingCard"><label for="setJoySens" data-i18n="joystickSensitivity">حساسية عصا التحكم</label><div class="rangeRow"><input type="range" id="setJoySens" min="50" max="180" step="10"><output id="setJoySensVal"></output></div></div>
+            <div class="settingCard"><label for="setBtn" data-i18n="buttonSize">حجم الأزرار</label><div class="rangeRow"><input type="range" id="setBtn" min="80" max="135" step="5"><output id="setBtnVal"></output></div></div>
+            <div class="settingCard"><label for="setHudLayout" data-i18n="buttonPosition">مواضع الأزرار</label>
+              <select class="selectInput" id="setHudLayout"><option value="default" data-i18n="defaultLayout">قياسي</option><option value="compact" data-i18n="compactLayout">مدمج</option><option value="left" data-i18n="leftHanded">لليد اليسرى</option></select></div>
+            <div class="settingCard"><label for="setHudOpacity" data-i18n="hudOpacity">شفافية واجهة اللعب</label><div class="rangeRow"><input type="range" id="setHudOpacity" min="45" max="100" step="5"><output id="setHudOpacityVal"></output></div></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="touchFeedback">اللمس والاهتزاز</span>
+              <div class="toggleList">
+                <div class="toggleRow"><span><b data-i18n="invertCamera">عكس الكاميرا عمودياً</b></span><button class="switch" id="setInvert" role="switch" aria-checked="false" aria-label="Invert camera"></button></div>
+                <div class="toggleRow"><span><b data-i18n="vibration">الاهتزاز</b><small data-i18n="vibrationHelp">عند الضرب والإصابة</small></span><button class="switch" id="setVibration" role="switch" aria-checked="true" aria-label="Vibration"></button></div>
+              </div></div>
+            <div class="settingCard wide"><span class="fieldTitle" data-i18n="customHud">تخصيص واجهة الموبايل</span>
+              <p class="pageIntro" style="margin:0" data-i18n="customHudHelp">حجم الأزرار ومواضعها والشفافية فوق بيغيّروا العصا وأزرار الحركة فوراً. جرّب «لليد اليسرى» لتبديل الجهات.</p></div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-page="audio">
+          <h3 data-i18n="audio">الصوت</h3><p class="pageIntro" data-i18n="audioIntro">أصوات بيئة ومؤثرات مسجّلة، مع موسيقى محيطية هادية.</p>
+          <div class="settingGrid">
+            <div class="settingCard"><label for="setMasterVol" data-i18n="masterVolume">الصوت الرئيسي</label><div class="rangeRow"><input type="range" id="setMasterVol" min="0" max="100" step="5"><output id="setMasterVolVal"></output></div></div>
+            <div class="settingCard"><label for="setMusicVol" data-i18n="musicVolume">الموسيقى</label><div class="rangeRow"><input type="range" id="setMusicVol" min="0" max="100" step="5"><output id="setMusicVolVal"></output></div></div>
+            <div class="settingCard"><label for="setEnvVol" data-i18n="environmentVolume">صوت البيئة</label><div class="rangeRow"><input type="range" id="setEnvVol" min="0" max="100" step="5"><output id="setEnvVolVal"></output></div></div>
+            <div class="settingCard"><label for="setSfxVol" data-i18n="sfxVolume">المؤثرات الصوتية</label><div class="rangeRow"><input type="range" id="setSfxVol" min="0" max="100" step="5"><output id="setSfxVolVal"></output></div></div>
+            <div class="settingCard wide"><div class="toggleRow"><span><b data-i18n="muteAll">كتم كل الأصوات</b></span>
+              <button class="switch" id="setMute" role="switch" aria-checked="false" aria-label="Mute all"></button></div></div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-page="gameplay">
+          <h3 data-i18n="gameplay">أسلوب اللعب</h3><p class="pageIntro" data-i18n="gameplayIntro">اللغة ومجال الرؤية وعلامة التصويب وواجهة اللعب.</p>
+          <div class="settingGrid">
+            <div class="settingCard"><label for="setLanguage" data-i18n="language">اللغة</label>
+              <select class="selectInput" id="setLanguage"><option value="ar">العربية</option><option value="en">English</option></select></div>
+            <div class="settingCard"><label for="setFov" data-i18n="fieldOfView">مجال الرؤية</label><div class="rangeRow"><input type="range" id="setFov" min="62" max="96" step="2"><output id="setFovVal"></output></div></div>
+            <div class="settingCard"><label for="setCrossStyle" data-i18n="crosshairStyle">شكل علامة التصويب</label>
+              <select class="selectInput" id="setCrossStyle"><option value="cross" data-i18n="cross">صليب</option><option value="dot" data-i18n="dot">نقطة</option><option value="circle" data-i18n="circle">دائرة</option></select></div>
+            <div class="settingCard"><label for="setCrossColor" data-i18n="crosshairColor">لون علامة التصويب</label>
+              <select class="selectInput" id="setCrossColor"><option value="#ffffff" data-i18n="white">أبيض</option><option value="#ff7a45" data-i18n="orange">برتقالي</option><option value="#d8b36a" data-i18n="champagne">ذهبي</option><option value="#8fbf3f" data-i18n="green">أخضر</option></select></div>
+            <div class="settingCard"><label for="setCrossSize" data-i18n="crosshairSize">حجم علامة التصويب</label><div class="rangeRow"><input type="range" id="setCrossSize" min="14" max="36" step="2"><output id="setCrossSizeVal"></output></div></div>
+            <div class="settingCard"><label for="setHudVisibility" data-i18n="hudVisibility">ظهور واجهة اللعب</label>
+              <select class="selectInput" id="setHudVisibility"><option value="full" data-i18n="fullHud">كاملة</option><option value="minimal" data-i18n="minimalHud">مختصرة</option><option value="hidden" data-i18n="hiddenHud">مخفية</option></select></div>
+            <div class="settingCard wide"><div class="toggleRow"><span><b data-i18n="damageIndicators">مؤشرات الضرر</b><small data-i18n="damageHelp">وميض الإصابة وعلامة إصابة الهدف</small></span>
+              <button class="switch" id="setDamageIndicators" role="switch" aria-checked="true" aria-label="Damage indicators"></button></div></div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-page="account">
+          <h3 data-i18n="accountPrivacy">الحساب والخصوصية</h3><p class="pageIntro" data-i18n="accountIntro">ملفك محلي على هالجهاز. ما في حساب سحابي ولا تتبّع داخل اللعبة.</p>
+          <div class="settingGrid">
+            <div class="settingCard"><label for="accountNameInput" data-i18n="displayName">اسم العرض</label>
+              <input class="textInput" id="accountNameInput" maxlength="16"></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="accountInfo">معلومات الحساب</span>
+              <p class="mono" id="accountInfoText"></p></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="privacy">الخصوصية</span>
+              <div class="toggleList">
+                <div class="toggleRow"><span><b data-i18n="showNameInRoom">إظهار اسمي بالغرفة</b><small data-i18n="showNameHelp">إذا أوقفته، بيظهر اسمك «ناجي» عند اللاعبين</small></span>
+                <button class="switch" id="setShowName" role="switch" aria-checked="true" aria-label="Show name in room"></button></div>
+              </div></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="saveManagement">إدارة الحفظ والبيانات</span>
+              <div class="panelActions" style="margin-top:0">
+                <button class="actionBtn" id="exportSaveBtn" data-i18n="exportSave">تصدير الحفظ</button>
+                <button class="actionBtn" id="importSaveBtn" data-i18n="importSave">استيراد حفظ</button>
+                <input type="file" id="importSaveFile" accept="application/json,.json" class="hidden">
+              </div></div>
+            <div class="settingCard wide"><span class="fieldTitle" data-i18n="dangerZone">حذف البيانات</span>
+              <div class="panelActions" style="margin-top:0">
+                <button class="actionBtn" id="resetSettingsBtn" data-i18n="resetSettings">إعادة الإعدادات</button>
+                <button class="actionBtn danger" id="deleteSaveBtn" data-i18n="deleteSave">حذف العالم المحفوظ</button>
+              </div><p class="pageIntro" id="dataStatus" style="margin:12px 0 0"></p></div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-page="support">
+          <h3 data-i18n="support">الدعم</h3><p class="pageIntro" data-i18n="supportIntro">مساعدة سريعة، أسئلة شائعة، وتقرير مشكلة جاهز للنسخ.</p>
+          <div class="faq">
+            <details><summary data-i18n="faq1q">كيف بلعب مع رفقاتي؟</summary><p data-i18n="faq1a">من القائمة اختر اللعب الجماعي، أنشئ غرفة، وانسخ الدعوة. رفيقك بيدخل نفس الكود من «انضم لصديق».</p></details>
+            <details><summary data-i18n="faq2q">اللعبة بطيئة على موبايلي، شو أعمل؟</summary><p data-i18n="faq2a">اختر جودة خفيفة، خفّض دقة العرض وكثافة النباتات، وخلّي حد الإطارات 30. الجودة التكيفية بتساعد تلقائياً كمان.</p></details>
+            <details><summary data-i18n="faq3q">كيف بينحفظ عالمي؟</summary><p data-i18n="faq3a">اللعبة بتحفظ تلقائياً على جهازك أثناء اللعب وعند الإيقاف المؤقت والخروج. فيك تصدّر نسخة من الحساب والخصوصية.</p></details>
+            <details><summary data-i18n="faq4q">شو أعمل بأول ليلة؟</summary><p data-i18n="faq4a">اقطع خشب، اكسر حجر، اصنع نار مخيم، وابنِ جدران قبل الغروب. الذئاب بتنشط بالليل والبرد بيقتل إذا ما تدفّيت.</p></details>
+          </div>
+          <div class="settingGrid" style="margin-top:14px">
+            <div class="settingCard"><span class="fieldTitle" data-i18n="versionInfo">معلومات النسخة</span>
+              <p id="settingsVersion"></p><p id="settingsUpdateStatus"></p>
+              <button class="actionBtn" id="checkUpdateBtn" data-i18n="checkUpdates">تحقق من التحديثات</button></div>
+            <div class="settingCard"><span class="fieldTitle" data-i18n="reportProblem">الإبلاغ عن مشكلة</span>
+              <p data-i18n="reportHelp">بينسخ تقرير فيه النسخة والجودة والأداء بدون اسمك أو كود غرفتك.</p>
+              <button class="actionBtn" id="reportProblemBtn" data-i18n="copyReport">انسخ تقرير المشكلة</button></div>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </div>
@@ -438,16 +1015,24 @@
 </div>
 
 <div id="loadScreen">
-  <h1 class="logo">RUST<em>CRAFT</em></h1>
-  <div id="loadText">عم يبني الجزيرة…</div>
-  <div id="loadBarWrap"><div id="loadBar"></div></div>
-  <div id="loadPct">0%</div>
-  <div class="chips"><span>غابات وجبال وبحر</span><span>أصوات مسجّلة</span><span>العب بالعرض</span></div>
+  <div id="menuParticlesLoad" aria-hidden="true"></div>
+  <div class="loadBrand">
+    <img class="brandMark" src="assets/asheland-icon.webp" alt="Asheland">
+    <h1>ASHE<span>LAND</span></h1>
+    <p data-i18n="tagline">جزيرة بقاء قاسية — ابنِ، اصطد، واصمد</p>
+  </div>
+  <div class="loadInner">
+    <p id="loadTip">نصيحة: اجمع الخشب والحجر قبل الغروب، وابنِ نار مخيم تحميك من برد الليل.</p>
+    <div class="loadMeta"><div id="loadText">عم يجهّز الجزيرة…</div><div id="loadPct">0%</div></div>
+    <div id="loadBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadBar"></div></div>
+    <div class="loadFoot"><span id="loadDetail">Asheland</span>
+      <button id="skipCinematicBtn" data-i18n="skipCinematic">تخطي الحركة السينمائية</button></div>
+  </div>
 </div>
 <div id="rotateScreen">
   <div class="phoneIcon"></div>
   <h2>دوّر موبايلك بالعرض</h2>
-  <p>RustCraft بتنلعب بالعرض متل ألعاب الموبايل الكبيرة: رؤية أوسع، وأزرار تحت إبهامك.</p>
+  <p>Asheland بتنلعب بالعرض متل ألعاب الموبايل الكبيرة: رؤية أوسع، وأزرار تحت إبهامك.</p>
   <button class="bigbtn" id="rotateOkBtn">تمام، دوّرت</button>
   <button class="soloBtn" id="rotateDismissBtn">كمّل بالطول</button>
 </div>
@@ -480,10 +1065,48 @@ function vnoise(x,z){var xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi;
 function fbm(x,z,oct){var s=0,a=.5,f=1,n=0;for(var i=0;i<(oct||4);i++){s+=a*vnoise(x*f,z*f);n+=a;a*=.5;f*=2.03;}return s/n;}
 function el(id){return document.getElementById(id);}
 
+/* ================= saved preferences / profile / world options =================
+   Asheland runs as an installed WebView game, so settings, character and
+   the current world persist locally on the player's device. */
+var RC_PREF_KEY="rustcraft.preferences.v1", RC_SAVE_KEY="rustcraft.save.v1",
+    RC_PENDING_KEY="rustcraft.pendingWorld.v1";
+function rcReadJSON(key){ try{ var v=localStorage.getItem(key);
+  return v?JSON.parse(v):null; }catch(e){ return null; } }
+function rcWriteJSON(key,value){ try{ localStorage.setItem(key,JSON.stringify(value));
+  return true; }catch(e){ return false; } }
+function rcRemove(key){ try{ localStorage.removeItem(key); }catch(e){} }
+var DEFAULT_SET={res:1,view:125,veg:.42,shadow:512,tex:1,fps:45,sens:1,btn:1,
+  quality:"medium",aa:"auto",motion:true,joySens:1,invertY:false,vibration:true,
+  hudLayout:"default",hudOpacity:1,master:.9,music:.35,env:.9,sfx:.9,muted:false,
+  language:"ar",fov:74,crossStyle:"cross",crossColor:"#ffffff",crossSize:22,
+  damageIndicators:true,hudVisibility:"full",showName:true};
+var DEFAULT_PROFILE={name:"عمّار",jacket:"#b03a26",cap:"#5d6136",skin:"#c98e64"};
+var DEFAULT_WORLD={name:"جزيرة أشلاند",size:"standard",difficulty:"normal",
+  needs:true,cold:true,hostile:true,bots:true,startTime:.34,kit:"basic",spawn:"beach"};
+var storedPrefs=rcReadJSON(RC_PREF_KEY)||{};
+var SET=Object.assign({},DEFAULT_SET,storedPrefs.set||{});
+var PROFILE=Object.assign({},DEFAULT_PROFILE,storedPrefs.profile||{});
+var WORLD=Object.assign({},DEFAULT_WORLD,storedPrefs.world||{});
+if(WORLD.name==="جزيرة رست كرافت")WORLD.name=DEFAULT_WORLD.name;
+var cinematicEnabled=SET.motion!==false;
+var saveDisabled=false, settingsReturn="menu", menuScreen="main";
+function savePrefs(){ rcWriteJSON(RC_PREF_KEY,{set:SET,profile:PROFILE,world:WORLD}); }
+function worldLimit(){ return WORLD.size==="small"?64:WORLD.size==="large"?95:80; }
+function difficultyRates(){
+  return {relaxed:{damage:.55,needs:.55},normal:{damage:1,needs:1},
+    hard:{damage:1.45,needs:1.35},survival:{damage:1.85,needs:1.65}}[WORLD.difficulty]||
+    {damage:1,needs:1};
+}
+function vibrate(ms){ if(SET.vibration&&navigator.vibrate){
+  try{ navigator.vibrate(ms||18); }catch(e){} } }
+function hexToInt(hex){ return parseInt(String(hex||"#ffffff").replace("#",""),16)||0xffffff; }
+
+
 /* ================= audio: real recorded sounds (CC0, assets/audio) =================
    Samples + looping ambience (birds / crickets / wind / water / fire / rain).
    Tiny synth only as a fallback if a file fails to load. */
-var AC=null, masterGain=null, audioVol=.9, audioMuted=false;
+var AC=null, masterGain=null, sfxGain=null, ambGain=null, musicGain=null, musicStarted=false;
+var audioVol=SET.master, audioMuted=SET.muted;
 var sfxBuf={}, ambNodes={}, ambStarted=false, audioReady=false;
 var AUDIO_FILES=["chop1","chop2","chop3","chop4","woodbreak","treefall","stone1","stone2","stone3",
  "rockbreak","metal1","metal2","metal3","metalfall","glassbreak","dig1","dig2","place_wood",
@@ -492,10 +1115,37 @@ var AUDIO_FILES=["chop1","chop2","chop3","chop4","woodbreak","treefall","stone1"
  "step_grass1","step_grass2","step_gravel","step_stone","step_wood1","step_wood2","step_mud",
  "step_dirt1","step_dirt2","step_wet",
  "amb_birds","amb_crickets","amb_wind","amb_water","amb_fire","amb_swamp","amb_rain"];
+function applyAudioSettings(){
+  audioVol=SET.master; audioMuted=SET.muted;
+  if(!AC||!masterGain)return;
+  var t=AC.currentTime;
+  masterGain.gain.setTargetAtTime(SET.muted?0:SET.master,t,.04);
+  if(sfxGain)sfxGain.gain.setTargetAtTime(SET.sfx,t,.04);
+  if(ambGain)ambGain.gain.setTargetAtTime(SET.env,t,.04);
+  if(musicGain)musicGain.gain.setTargetAtTime(SET.music*.16,t,.25);
+}
 function ensureAC(){ if(AC)return true;
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return false; }
-  masterGain=AC.createGain(); masterGain.gain.value=audioMuted?0:audioVol;
-  masterGain.connect(AC.destination); return true; }
+  masterGain=AC.createGain(); masterGain.connect(AC.destination);
+  sfxGain=AC.createGain(); sfxGain.connect(masterGain);
+  ambGain=AC.createGain(); ambGain.connect(masterGain);
+  musicGain=AC.createGain(); musicGain.connect(masterGain);
+  applyAudioSettings(); return true; }
+function startMusic(){ if(!AC||musicStarted)return; musicStarted=true;
+  try{
+    var filter=AC.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=720;
+    filter.connect(musicGain);
+    [110,164.81,220,329.63].forEach(function(freq,i){
+      var o=AC.createOscillator(), g=AC.createGain();
+      o.type=i<2?"sine":"triangle"; o.frequency.value=freq;
+      o.detune.value=i%2?4:-3; g.gain.value=i<2?.16:.045;
+      o.connect(g); g.connect(filter); o.start();
+    });
+    var lfo=AC.createOscillator(), lfoGain=AC.createGain();
+    lfo.frequency.value=.07; lfoGain.gain.value=190;
+    lfo.connect(lfoGain); lfoGain.connect(filter.frequency); lfo.start();
+  }catch(e){}
+}
 var audioLoading=false;
 function initAudio(){ if(!ensureAC())return;
   if(AC.state==="suspended")AC.resume();
@@ -503,7 +1153,7 @@ function initAudio(){ if(!ensureAC())return;
     audioLoading=true;
     loadAudioAssets(null,function(){ audioLoading=false; startAmbience(); });
   }
-  startAmbience(); }
+  startAmbience(); startMusic(); }
 function loadAudioAssets(onProgress,done){
   if(!ensureAC()){ done(); return; }
   var total=AUDIO_FILES.length, finished=0, idx=0, active=0;
@@ -527,7 +1177,7 @@ function playSample(name,vol,rate){ if(!AC||AC.state!=="running")return false;
   var src=AC.createBufferSource(); src.buffer=buf;
   src.playbackRate.value=(rate||1)*(.94+Math.random()*.12);
   var g=AC.createGain(); g.gain.value=vol==null?.8:vol;
-  src.connect(g); g.connect(masterGain); src.start(); return true; }
+  src.connect(g); g.connect(sfxGain||masterGain); src.start(); return true; }
 function pickPlay(names,vol,rate){
   return playSample(names[(Math.random()*names.length)|0],vol,rate); }
 function startAmbience(){ if(!AC||ambStarted)return;
@@ -536,7 +1186,7 @@ function startAmbience(){ if(!AC||ambStarted)return;
   names.forEach(function(name){ if(!sfxBuf[name]||ambNodes[name])return; any=true;
     var src=AC.createBufferSource(); src.buffer=sfxBuf[name]; src.loop=true;
     var g=AC.createGain(); g.gain.value=0;
-    src.connect(g); g.connect(masterGain); src.start();
+    src.connect(g); g.connect(ambGain||masterGain); src.start();
     ambNodes[name]=g; });
   if(any)ambStarted=true;
 }
@@ -566,14 +1216,14 @@ function noiseBurst(dur,freq,vol,type){ if(!AC||AC.state!=="running")return;
   var s=AC.createBufferSource(); s.buffer=buf;
   var f=AC.createBiquadFilter(); f.type=type||"lowpass"; f.frequency.value=freq;
   var g=AC.createGain(); g.gain.value=vol;
-  s.connect(f); f.connect(g); g.connect(masterGain); s.start();
+  s.connect(f); f.connect(g); g.connect(sfxGain||masterGain); s.start();
 }
 function tone(f0,f1,dur,vol,type){ if(!AC||AC.state!=="running")return;
   var o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime;
   o.type=type||"sine"; o.frequency.setValueAtTime(f0,t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+.02);
+  o.connect(g); g.connect(sfxGain||masterGain); o.start(t); o.stop(t+dur+.02);
 }
 var SFX={
   chop:function(){ if(!pickPlay(["chop1","chop2","chop3","chop4"],.85))noiseBurst(.09,900,.5); },
@@ -892,7 +1542,7 @@ var ITEM_NAME={dirt:"تراب",stone:"حجر",plank:"ألواح خشب",log:"ج�
   hatchet:"فأس حجرية",spear:"رمح",jacket:"جاكيت جلد"};
 
 /* ================= renderer / scene ================= */
-var renderer=new THREE.WebGLRenderer({antialias:!matchMedia("(pointer:coarse)").matches,
+var renderer=new THREE.WebGLRenderer({antialias:SET.aa==="on"||(SET.aa==="auto"&&!matchMedia("(pointer:coarse)").matches),
   powerPreference:"high-performance",stencil:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
 renderer.setSize(innerWidth,innerHeight);
@@ -905,7 +1555,7 @@ var MAX_ANISO=Math.min(4,renderer.capabilities.getMaxAnisotropy?renderer.capabil
 
 var scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xc7d8e2,48,190);
-var camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.08,900);
+var camera=new THREE.PerspectiveCamera(SET.fov||74,innerWidth/innerHeight,.08,900);
 camera.rotation.order="YXZ"; scene.add(camera);
 
 /* image-based lighting: a painted sky/ground gradient through PMREM, so metal,
@@ -1950,11 +2600,13 @@ function windify(mat,amount){
    pine, oak, bush, grass, rock, boulder, fallen log, wooden cabin.
    If a model fails to load, the procedural geometry below is the fallback. */
 var MODELS={};
-function loadEnvModels(done){
+function loadEnvModels(done,onProgress){
   var names=["pine","oak","bush","grass","rock","boulder","fallen_log","cabin"];
   if(!THREE.GLTFLoader){ done(); return; }
-  var left=names.length, finished=false;
+  var left=names.length, finished=false, loaded=0;
   function finish(){ if(!finished){ finished=true; done(); } }
+  function report(){ loaded++; if(onProgress)onProgress(loaded,names.length);
+    if(--left<=0)finish(); }
   setTimeout(finish,14000);
   names.forEach(function(name){
     try{
@@ -1973,9 +2625,9 @@ function loadEnvModels(done){
         ["foliage","blades","moss"].forEach(function(pn){
           if(parts[pn])windify(parts[pn].mat,pn==="blades"?".07":".012");
         });
-        if(--left<=0)finish();
-      },undefined,function(){ if(--left<=0)finish(); });
-    }catch(e){ if(--left<=0)finish(); }
+        report();
+      },undefined,function(){ report(); });
+    }catch(e){ report(); }
   });
 }
 /* exact height of the smooth terrain skin at a world position; every natural
@@ -2709,7 +3361,7 @@ var inv={dirt:0,stone:0,plank:12,log:0,sand:0,metal:0,glass:0,campfire:1,
 var HOTBAR=["dirt","plank","stone","foundation","wall","roof","door","stairs","glass","metal","campfire"];
 var selSlot=1;
 var editsLog=[]; /* for multiplayer state sync */
-var net={ online:false, room:"", name:"عمّار", id:"p"+Math.random().toString(36).slice(2,9),
+var net={ online:false, room:"", name:PROFILE.name||"عمّار", id:"p"+Math.random().toString(36).slice(2,9),
   send:function(){}, sendEdit:function(){}, sendHit:function(){} };
 
 function smoothGroundY(x,z){
@@ -2811,7 +3463,7 @@ function updateParticles(dt){ for(var k=0;k<PMAX;k++){ if(pLife[k]<=0)continue;
   pGeo.attributes.position.needsUpdate=true; pGeo.attributes.color.needsUpdate=true; }
 
 /* ================= viewmodel: forearm, hand, tool, held building piece ================= */
-var vm=new THREE.Group(); camera.add(vm); vm.position.set(.52,-.5,-.85);
+var vm=new THREE.Group(); camera.add(vm); vm.position.set(.52,-.5,-.85); vm.visible=false;
 function fitViewmodel(){ var port=camera.aspect<1; vm.position.x=port?.24:.52; vm.position.z=port?-1.05:-.85; vm.scale.setScalar(port?.78:1); }
 var axe=new THREE.Group();
 var toolKind="";
@@ -2820,8 +3472,8 @@ function buildTool(){
   if(want===toolKind)return;
   toolKind=want;
   while(axe.children.length)axe.remove(axe.children[0]);
-  var skin=new THREE.MeshStandardMaterial({color:0xc98e64,roughness:.62,envMapIntensity:.35});
-  var sleeve=new THREE.MeshStandardMaterial({color:0x5d6136,roughness:.95});
+  var skin=new THREE.MeshStandardMaterial({color:hexToInt(PROFILE.skin),roughness:.62,envMapIntensity:.35});
+  var sleeve=new THREE.MeshStandardMaterial({color:hexToInt(PROFILE.jacket),roughness:.95});
   /* forearm coming in from the lower right, hand gripping the haft */
   var fore=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.34,5,12),sleeve);
   fore.position.set(.16,-.42,.16); fore.rotation.set(.9,0,-.55); axe.add(fore);
@@ -2967,8 +3619,8 @@ function moveAxis(axis,amt){ if(!amt)return;
 }
 var keys={}, joyVec={x:0,y:0}, input={jump:false,mine:false,place:false,crouch:false};
 function updatePlayer(dt){
-  var fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y;
-  var str=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x;
+  var fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyVec.y*SET.joySens;
+  var str=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x*SET.joySens;
   var len=Math.hypot(fwd,str); if(len>1){fwd/=len;str/=len;}
   player.inWater=player.pos.y<WATER_Y-.4;
   var wantCrouch=!!(input.crouch||keys.KeyC||keys.ControlLeft);
@@ -2998,13 +3650,15 @@ function updatePlayer(dt){
   if(player.onGround&&!wasGround){
     if(fallV<-6){ SFX.step("stone",false); if(fallV<-11)SFX.hit(); }
     if(fallV<-15)damage(Math.round((-fallV-15)*2.2),"وقعت من عالي!"); }
-  player.pos.x=clamp(player.pos.x,-HALF+1,HALF-1);
-  player.pos.z=clamp(player.pos.z,-HALF+1,HALF-1);
+  var limit=worldLimit();
+  player.pos.x=clamp(player.pos.x,-limit,limit);
+  player.pos.z=clamp(player.pos.z,-limit,limit);
   if(player.pos.y<1){ player.pos.y=groundY(player.pos.x,player.pos.z)+.1; player.vel.y=0; }
   /* hunger / thirst / stamina / cold */
   var exert=sprint&&len>.1;
-  G.food=clamp(G.food-dt*(exert?.55:.30),0,100);
-  G.water=clamp(G.water-dt*(exert?.72:.42),0,100);
+  var needRate=WORLD.needs?difficultyRates().needs:0;
+  G.food=clamp(G.food-dt*(exert?.55:.30)*needRate,0,100);
+  G.water=clamp(G.water-dt*(exert?.72:.42)*needRate,0,100);
   if(exert){ G.stam=clamp(G.stam-dt*21,0,100);
     if(G.stam<=0){ G.exhausted=true; toast("تعبت! ارتاح شوي لتقدر تركض"); } }
   else { G.stam=clamp(G.stam+dt*(player.crouch?20:15),0,100);
@@ -3013,7 +3667,7 @@ function updatePlayer(dt){
   if(G.food<=0){ G.hp-=dt*1.5; if(G.hp<=0)die("متت من الجوع"); }
   if(G.water<=0){ G.hp-=dt*1.9; if(G.hp<=0)die("متت من العطش"); }
   G.coldToast-=dt; G.fishCd-=dt;
-  var cold=(tempAt(player.pos.x,player.pos.z)<.34||player.pos.y>25)&&darkness>.5&&!inv.jacket;
+  var cold=WORLD.cold&&(tempAt(player.pos.x,player.pos.z)<.34||player.pos.y>25)&&darkness>.5&&!inv.jacket;
   if(cold&&G.started){ var nearFire=campfires.some(function(c){
       return c.distanceTo(player.pos)<6.5; });
     if(!nearFire){ G.hp-=dt*.55; G.stam=clamp(G.stam-dt*4,0,100);
@@ -3033,27 +3687,29 @@ function updatePlayer(dt){
             bt===12||bt===4?"gravel":bt===19||bt===26?"mud":bt===15?"snow":
             bt===9||bt===24?"metal":bt===2?"dirt":"stone";
           SFX.step(surf,sprint); } } } }
-  var bobY=Math.sin(G.bob*2)*.045*clamp(moving/5,0,1);
+  var bobY=SET.motion?Math.sin(G.bob*2)*.045*clamp(moving/5,0,1):0;
   player.eye=lerp(player.eye,player.crouch?1.24:1.62,clamp(dt*10,0,1));
   player._visDelta=lerp(player._visDelta||0,
     player.onGround?visualGroundDelta(player.pos.x,player.pos.y,player.pos.z):0,
     clamp(dt*9,0,1));
   camera.position.set(player.pos.x,
     player.pos.y+player.eye+bobY+(player._visDelta||0),player.pos.z);
-  camera.rotation.set(player.pitch,player.yaw,Math.sin(G.bob)*.006*clamp(moving/5,0,1));
-  var targetFov=sprint&&moving>5.6?80:74;
+  camera.rotation.set(player.pitch,player.yaw,SET.motion?Math.sin(G.bob)*.006*clamp(moving/5,0,1):0);
+  var targetFov=(SET.fov||74)+(sprint&&moving>5.6&&SET.motion?6:0);
   if(Math.abs(camera.fov-targetFov)>.1){ camera.fov=lerp(camera.fov,targetFov,dt*7); camera.updateProjectionMatrix(); }
   /* viewmodel swing */
   G.swing=Math.max(0,G.swing-dt*3.4);
   var sw=Math.sin(G.swing*Math.PI);
   axe.rotation.x=-sw*1.5; axe.position.y=-sw*.14; axe.position.z=-sw*.2;
-  vm.position.y=-.5+Math.sin(G.bob*2)*.018*clamp(moving/5,0,1);
+  vm.position.y=-.5+(SET.motion?Math.sin(G.bob*2)*.018*clamp(moving/5,0,1):0);
   if(heldBlock)heldBlock.rotation.y=.7+Math.sin(G.bob)*.05;
 }
 function damage(n,why){ if(G.dead||!G.started)return;
+  n=Math.max(1,Math.round(n*difficultyRates().damage));
   if(inv.jacket)n=Math.max(1,Math.round(n*.68)); /* leather jacket armour */
-  G.hp-=n; SFX.hurt();
-  var d=el("dmg"); d.style.opacity=1; setTimeout(function(){d.style.opacity=0;},130);
+  G.hp-=n; SFX.hurt(); vibrate(45);
+  if(SET.damageIndicators){ var d=el("dmg"); d.style.opacity=1;
+    setTimeout(function(){d.style.opacity=0;},130); }
   if(why)toast(why,1800);
   if(G.hp<=0)die(why||""); }
 
@@ -3338,12 +3994,13 @@ function nameSprite(name,color){ var c=document.createElement("canvas"); c.width
   var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),
     transparent:true,depthWrite:false}));
   sp.scale.set(2.1,.53,1); sp.position.y=2.25; return sp; }
-function avatarModel(name,colorHex){
+function avatarModel(name,colorHex,profile){ profile=profile||{};
   var g=new THREE.Group();
   var jacket=new THREE.MeshStandardMaterial({color:colorHex,roughness:.92,
     map:makeFurTexture(),envMapIntensity:.25});
   var pants=new THREE.MeshStandardMaterial({color:0x4a4238,roughness:.95,envMapIntensity:.2});
-  var skin=new THREE.MeshStandardMaterial({color:0xc98e64,roughness:.62,envMapIntensity:.35});
+  var skin=new THREE.MeshStandardMaterial({color:hexToInt(profile.skin||"#c98e64"),roughness:.62,envMapIntensity:.35});
+  var capMat=new THREE.MeshStandardMaterial({color:hexToInt(profile.cap||"#5d6136"),roughness:.95});
   var dark=new THREE.MeshStandardMaterial({color:0x2c2620,roughness:.8});
   /* torso: capsule jacket + vest + belt + backpack with bedroll */
   var torso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.42,4,11),jacket);
@@ -3379,9 +4036,9 @@ function avatarModel(name,colorHex){
     ear.scale.set(.45,.8,.6); ear.position.set(sd*.2,0,0); head.add(ear);
   });
   var capTop=new THREE.Mesh(new THREE.SphereGeometry(.235,18,10,0,Math.PI*2,0,Math.PI*.52),
-    jacket);
+    capMat);
   capTop.scale.set(.95,.82,1); capTop.position.y=.055; capTop.castShadow=true; head.add(capTop);
-  var brim=new THREE.Mesh(new THREE.CylinderGeometry(.17,.19,.025,14,1,false,0,Math.PI),jacket);
+  var brim=new THREE.Mesh(new THREE.CylinderGeometry(.17,.19,.025,14,1,false,0,Math.PI),capMat);
   brim.rotation.y=Math.PI/2; brim.scale.set(1,1,1.5);
   brim.position.set(0,.075,.24); head.add(brim);
   g.add(head);
@@ -3428,11 +4085,27 @@ var peers={}; /* id -> {name,model,targetPos,targetYaw,phase,swing,lastSeen,bot}
 var PEER_COLORS=[0xb03a26,0x2e5d7a,0x5d6136,0x7a4a7e,0xa86a24,0x2e7a6e,0x8c2a4a,0x44546e];
 function peerColor(id){ var h=0; for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;
   return PEER_COLORS[h%PEER_COLORS.length]; }
-function ensurePeer(id,name,bot){
-  if(peers[id]){ if(name)peers[id].name=name; return peers[id]; }
-  var model=avatarModel(name||"ناجي",peerColor(id));
+function ensurePeer(id,name,bot,profile){
+  if(peers[id]){
+    if(name&&name!==peers[id].name){ peers[id].name=name;
+      var oldPos=peers[id].model.group.position.clone(), oldRot=peers[id].model.group.rotation.y;
+      scene.remove(peers[id].model.group);
+      peers[id].model=avatarModel(name,profile&&profile.jacket?hexToInt(profile.jacket):peerColor(id),profile);
+      peers[id].model.group.position.copy(oldPos); peers[id].model.group.rotation.y=oldRot;
+      scene.add(peers[id].model.group);
+    } else if(profile&&JSON.stringify(profile)!==JSON.stringify(peers[id].profile||{})){
+      var p2=peers[id].model.group.position.clone(), r2=peers[id].model.group.rotation.y;
+      scene.remove(peers[id].model.group);
+      peers[id].model=avatarModel(peers[id].name,profile.jacket?hexToInt(profile.jacket):peerColor(id),profile);
+      peers[id].model.group.position.copy(p2); peers[id].model.group.rotation.y=r2;
+      scene.add(peers[id].model.group);
+    }
+    if(profile)peers[id].profile=profile;
+    refreshPlayersPlate(); return peers[id];
+  }
+  var model=avatarModel(name||"ناجي",profile&&profile.jacket?hexToInt(profile.jacket):peerColor(id),profile);
   model.group.position.copy(spawnPoint()); scene.add(model.group);
-  peers[id]={id:id,name:name||"ناجي",model:model,targetPos:spawnPoint(),targetYaw:0,
+  peers[id]={id:id,name:name||"ناجي",profile:profile||null,model:model,targetPos:spawnPoint(),targetYaw:0,
     phase:0,swing:0,lastSeen:performance.now(),bot:!!bot,
     tx:0,tz:0,timer:0,hp:100};
   refreshPlayersPlate();
@@ -3440,13 +4113,14 @@ function ensurePeer(id,name,bot){
 }
 function removePeer(id){ if(!peers[id])return;
   scene.remove(peers[id].model.group); delete peers[id]; refreshPlayersPlate(); }
-function refreshPlayersPlate(){ var names=[net.name+" (انت)"+(net.isHost&&net.online?" ♛":"")];
+function refreshPlayersPlate(){ var names=[net.name+" ("+(SET.language==="en"?"you":"انت")+")"+(net.isHost&&net.online?" ♛":"")];
   Object.keys(peers).forEach(function(id){ names.push(peers[id].name+(peers[id].bot?" · بوت":"")+(net.hostId===id?" ♛":"")); });
   var p=el("playersPlate"); if(!p)return;
   p.textContent="";
-  var head=document.createElement("b"); head.textContent="اللاعبون"; p.appendChild(head);
+  var head=document.createElement("b"); head.textContent=SET.language==="en"?"Players":"اللاعبون"; p.appendChild(head);
   names.forEach(function(n){ var d=document.createElement("div");
     d.textContent=n; p.appendChild(d); });
+  if(typeof refreshMultiplayerList==="function")refreshMultiplayerList();
 }
 function updatePeers(dt){
   var now=performance.now();
@@ -3492,6 +4166,7 @@ function updateBot(pr,dt){
     p.y=lerp(p.y,groundY(p.x,p.z),clamp(dt*8,0,1)); }
 }
 function spawnBots(){
+  if(!WORLD.bots)return;
   [["bot1","سالم"],["bot2","ليلى"]].forEach(function(b,i){
     var pr=ensurePeer(b[0],b[1],true);
     var sp=spawnPoint(); sp.x+=(i?9:-9); sp.z+=(i?-6:7);
@@ -3518,7 +4193,8 @@ function applyEdit(x,y,z,t,fromNet){
   if(!fromNet){ editsLog.push([x,y,z,t]); if(editsLog.length>4000)editsLog.splice(0,1000);
     net.sendEdit(x,y,z,t); }
 }
-function hitmark(){ var h=el("hitmark"); if(!h)return;
+function hitmark(){ vibrate(16); if(!SET.damageIndicators)return;
+  var h=el("hitmark"); if(!h)return;
   h.style.transition="none"; h.style.opacity=1;
   requestAnimationFrame(function(){ h.style.transition="opacity .28s"; h.style.opacity=0; }); }
 function breakBlock(hit){
@@ -4094,7 +4770,7 @@ function updateEnvironment(dt){
     }
     flyGeo.attributes.position.needsUpdate=true;
   }
-  if(G.started&&!G.paused&&Math.random()<dt*.55){
+  if(SET.motion&&G.started&&!G.paused&&Math.random()<dt*.55){
     burst(new THREE.Vector3(player.pos.x+(Math.random()-.5)*16,
       player.pos.y+4+Math.random()*3,player.pos.z+(Math.random()-.5)*16),
       Math.random()>.5?0x6d8a3c:0xa85a24,2,1.2,.4);
@@ -4104,7 +4780,7 @@ function updateEnvironment(dt){
     wolfTimer-=dt;
     if(wolfTimer<=0){ wolfTimer=6;
       var wolves=animals.filter(function(x){return x.kind==="wolf";}).length;
-      var want=darkness>.55?Math.min(2+G.day,6):0;
+      var want=WORLD.hostile&&darkness>.55?Math.min(2+G.day,6):0;
       if(wolves<want){ var ang=Math.random()*Math.PI*2,d=26+Math.random()*14;
         var wx=clamp(player.pos.x+Math.cos(ang)*d,-HALF+4,HALF-4),
             wz=clamp(player.pos.z+Math.sin(ang)*d,-HALF+4,HALF-4);
@@ -4130,7 +4806,7 @@ function detectQuality(){
   }catch(e){}
   return innerWidth<700?"medium":"high";
 }
-var SET={res:1,view:120,veg:.4,shadow:512,tex:1,fps:45,sens:1,btn:1};
+/* SET is loaded from saved preferences near the top of the script. */
 var PRESETS={
   low:   {res:.7, view:88, veg:.2, shadow:0,   tex:0,fps:30},
   medium:{res:1,  view:125,veg:.42,shadow:512, tex:1,fps:45},
@@ -4176,7 +4852,24 @@ function applySettings(){
     cloudMesh.count=Math.round(cloudData.length*5*(.3+.7*SET.veg)); }
   ["actions","sideBtns","joy"].forEach(function(id){
     var e2=el(id); if(e2)e2.style.transform="scale("+SET.btn+")"; });
+  document.documentElement.style.setProperty("--hud-opacity",SET.hudOpacity);
+  document.documentElement.style.setProperty("--cross-size",SET.crossSize+"px");
+  document.documentElement.style.setProperty("--cross-color",SET.crossColor);
+  document.body.classList.toggle("crossDot",SET.crossStyle==="dot");
+  document.body.classList.toggle("crossCircle",SET.crossStyle==="circle");
+  document.body.classList.toggle("hudMinimal",SET.hudVisibility==="minimal");
+  document.body.classList.toggle("hudHidden",SET.hudVisibility==="hidden");
+  document.body.classList.toggle("hudLeftHanded",SET.hudLayout==="left");
+  document.body.classList.toggle("hudCompact",SET.hudLayout==="compact");
+  cinematicEnabled=SET.motion!==false;
+  var shell=el("startScreen"); if(shell)shell.classList.toggle("noMotion",!cinematicEnabled);
+  if(!G.started){ camera.fov=SET.fov; camera.updateProjectionMatrix(); }
+  applyAudioSettings();
+  savePrefs();
   syncSettingsUI();
+  if(typeof refreshMenuProfile==="function")refreshMenuProfile();
+  if(typeof refreshAccountInfo==="function")refreshAccountInfo();
+  if(typeof refreshPause==="function")refreshPause();
 }
 function syncSettingsUI(){
   function set(id,v,label){ var e2=el(id); if(!e2)return;
@@ -4188,14 +4881,29 @@ function syncSettingsUI(){
   set("setShadow",SET.shadow,""); set("setTex",SET.tex,""); set("setFps",SET.fps,"");
   set("setSens",Math.round(SET.sens*100),Math.round(SET.sens*100)+"%");
   set("setBtn",Math.round(SET.btn*100),Math.round(SET.btn*100)+"%");
+  set("setJoySens",Math.round(SET.joySens*100),Math.round(SET.joySens*100)+"%");
+  set("setHudOpacity",Math.round(SET.hudOpacity*100),Math.round(SET.hudOpacity*100)+"%");
+  set("setMasterVol",Math.round(SET.master*100),Math.round(SET.master*100)+"%");
+  set("setMusicVol",Math.round(SET.music*100),Math.round(SET.music*100)+"%");
+  set("setEnvVol",Math.round(SET.env*100),Math.round(SET.env*100)+"%");
+  set("setSfxVol",Math.round(SET.sfx*100),Math.round(SET.sfx*100)+"%");
+  set("setFov",SET.fov,SET.fov+"°");
+  set("setCrossSize",SET.crossSize,SET.crossSize+"px");
+  set("setAA",SET.aa,""); set("setHudLayout",SET.hudLayout,"");
+  set("setLanguage",SET.language,""); set("setCrossStyle",SET.crossStyle,"");
+  set("setCrossColor",SET.crossColor,""); set("setHudVisibility",SET.hudVisibility,"");
+  [["setMotion",SET.motion],["setInvert",SET.invertY],["setVibration",SET.vibration],
+   ["setMute",SET.muted],["setDamageIndicators",SET.damageIndicators],
+   ["setShowName",SET.showName]].forEach(function(pair){
+     var e2=el(pair[0]); if(e2)e2.setAttribute("aria-checked",pair[1]?"true":"false"); });
+  document.querySelectorAll("[data-quality]").forEach(function(b){
+    b.classList.toggle("active",b.getAttribute("data-quality")===SET.quality); });
 }
 function applyQuality(level){
   var pr=PRESETS[level]||PRESETS.medium;
   Object.keys(pr).forEach(function(k){ SET[k]=pr[k]; });
-  G.quality=level;
+  G.quality=level; SET.quality=level;
   dynRes=1; dynVeg=1; dynView=1; dynShadowCap=0; dynFx=true; dynStep=0;
-  document.querySelectorAll("[data-quality]").forEach(function(b){
-    b.classList.toggle("primary",b.getAttribute("data-quality")===level); });
   applySettings();
 }
 
@@ -4221,11 +4929,11 @@ function bindInput(){
     if(!G.started||G.paused)return;
     if(document.pointerLockElement===canvas){
       player.yaw-=e.movementX*.0021*SET.sens;
-      player.pitch=clamp(player.pitch-e.movementY*.0021*SET.sens,-1.45,1.45);
+      player.pitch=clamp(player.pitch+(SET.invertY?e.movementY:-e.movementY)*.0021*SET.sens,-1.45,1.45);
     } else if(lookPointers[e.pointerId]){
       var p=lookPointers[e.pointerId];
       player.yaw-=(e.clientX-p.x)*.0044*SET.sens;
-      player.pitch=clamp(player.pitch-(e.clientY-p.y)*.0044*SET.sens,-1.45,1.45);
+      player.pitch=clamp(player.pitch+(SET.invertY?(e.clientY-p.y):-(e.clientY-p.y))*.0044*SET.sens,-1.45,1.45);
       p.x=e.clientX; p.y=e.clientY;
     }
   });
@@ -4274,24 +4982,17 @@ function bindInput(){
   el("craftBtn").addEventListener("click",openCraft);
   el("craftClose").addEventListener("click",closeCraft);
   el("pauseBtn").addEventListener("click",function(){
+    if(typeof refreshPause==="function")refreshPause();
     el("pauseScreen").classList.remove("hidden"); G.paused=true;
+    if(typeof saveGame==="function")saveGame();
     if(document.exitPointerLock)document.exitPointerLock(); });
   el("resumeBtn").addEventListener("click",function(){
     el("pauseScreen").classList.add("hidden"); G.paused=false; });
   el("respawnBtn").addEventListener("click",function(){
-    player.pos.copy(spawnPoint()); player.vel.set(0,0,0);
+    player.pos.copy(worldSpawnPoint()); player.vel.set(0,0,0);
     el("pauseScreen").classList.add("hidden"); G.paused=false; });
   el("againBtn").addEventListener("click",respawn);
-  document.querySelectorAll("[data-quality]").forEach(function(b){
-    b.addEventListener("click",function(){ applyQuality(b.getAttribute("data-quality"));
-      toast("الجودة: "+b.textContent); }); });
-  [["setRes",function(v){SET.res=v/100;}],["setView",function(v){SET.view=v;}],
-   ["setVeg",function(v){SET.veg=v/100;}],["setShadow",function(v){SET.shadow=v;}],
-   ["setTex",function(v){SET.tex=v;}],["setFps",function(v){SET.fps=v;}],
-   ["setSens",function(v){SET.sens=v/100;}],["setBtn",function(v){SET.btn=v/100;}]
-  ].forEach(function(pair){ var e2=el(pair[0]); if(!e2)return;
-    e2.addEventListener("input",function(){ pair[1](+e2.value); applySettings(); });
-    e2.addEventListener("change",function(){ pair[1](+e2.value); applySettings(); }); });
+  /* menu/settings controls are bound by the premium UI wiring below. */
   window.addEventListener("resize",function(){
     camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight); fitViewmodel(); });
@@ -4333,17 +5034,28 @@ function tryLandscape(){
 }
 window.addEventListener("resize",checkRotate);
 window.addEventListener("orientationchange",function(){ setTimeout(checkRotate,250); });
-function startGame(){
+function worldSpawnPoint(){
+  var pt=WORLD.spawn==="town"?{x:TOWN.x+13,z:TOWN.z+11}:
+    WORLD.spawn==="factory"?{x:FACTORY.x-13,z:FACTORY.z+10}:SPAWN;
+  return new THREE.Vector3(pt.x+.5,groundY(pt.x,pt.z)+.1,pt.z+.5);
+}
+function startGame(opts){
+  opts=opts||{};
   initAudio();
   ensureFrameLoop();
   tryLandscape();
-  G.started=true; G.paused=false;
+  G.started=true; G.paused=false; saveDisabled=false;
   el("startScreen").classList.add("hidden");
+  el("pauseScreen").classList.add("hidden");
+  el("settingsScreen").classList.add("hidden");
   el("hud").style.display="block";
-  player.pos.copy(spawnPoint()); player.yaw=.7; player.pitch=-.05;
+  if(!opts.keepPosition){ player.pos.copy(worldSpawnPoint()); player.yaw=.7; player.pitch=-.05; }
+  player.vel.set(0,0,0);
   refreshPlayersPlate(); refreshHotbar();
-  toast("اكسر شجرة بالفأس، وابنِ قبل ما ييجي الليل",3600);
+  if(!opts.quiet)toast(SET.language==="en"?"Chop a tree and build before nightfall":"اكسر شجرة بالفأس، وابنِ قبل ما ييجي الليل",3600);
   checkRotate();
+  if(typeof refreshMenuProfile==="function")refreshMenuProfile();
+  setTimeout(function(){ if(typeof saveGame==="function")saveGame(); },600);
 }
 
 /* ================= main loop ================= */
@@ -4376,7 +5088,7 @@ function cullChunks(){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  if(!G.started&&now-lastRender<(isSoftwareRenderer()?300:90))return;
+  if(!G.started&&now-lastRender<(isSoftwareRenderer()?300:33))return;
   if(G.started&&SET.fps>0&&now-lastRender<1000/SET.fps-1)return;
   if(G.started&&isSoftwareRenderer()&&now-lastRender<140)return;
   lastRender=now;
@@ -4412,10 +5124,14 @@ function frame(now){
       }
     }
     if(!G.started){
-      menuAngle+=dt*.038;
-      var cx=Math.sin(menuAngle)*54,cz=34+Math.cos(menuAngle)*46;
-      camera.position.set(cx,23+Math.sin(menuAngle*2.3)*3.5,cz);
-      camera.lookAt(-8,12,4);
+      if(cinematicEnabled)menuAngle+=dt*.030;
+      var pathT=(menuAngle%(Math.PI*2))/(Math.PI*2);
+      var cx=Math.sin(menuAngle)*68+Math.sin(menuAngle*2.7)*6;
+      var cz=16+Math.cos(menuAngle)*58;
+      var cy=27+Math.sin(menuAngle*1.7)*4+Math.sin(pathT*Math.PI*4)*1.4;
+      camera.position.set(cx,cy,cz);
+      camera.lookAt(Math.sin(menuAngle*.7)*14,10+Math.sin(menuAngle*1.3)*2,Math.cos(menuAngle*.6)*10);
+      if(camera.fov!==SET.fov){ camera.fov=SET.fov; camera.updateProjectionMatrix(); }
       vm.visible=false;
     } else {
       vm.visible=true;
@@ -4436,7 +5152,7 @@ function frame(now){
     shadowTick++; renderer.shadowMap.needsUpdate=(shadowTick%4===0);
     if(net.tick)net.tick(dt);
     renderer.render(scene,camera);
-    if(G.paused&&(shadowTick%30===0)){ var pl=el("perfLine");
+    if((G.paused||!G.started)&&(shadowTick%30===0)){ var pl=el("perfLine");
       if(pl){ var ri=renderer.info;
         pl.textContent="FPS "+Math.round(fpsEMA)+" · draw calls "+ri.render.calls+
           " · triangles "+Math.round(ri.render.triangles/1000)+"k · textures "+
@@ -4448,62 +5164,103 @@ function frame(now){
 
 /* ================= init world (deferred so the page paints first) ================= */
 var pendingSave=null;
-function setLoad(pct,text){
-  var bar=el("loadBar"),t=el("loadText"),pc=el("loadPct");
-  if(bar)bar.style.width=clamp(pct,2,100)+"%";
+var loadTipTimer=null, loadTipIndex=0;
+function setLoad(pct,text,detail){
+  pct=clamp(pct,0,100);
+  var bar=el("loadBar"),t=el("loadText"),pc=el("loadPct"),wrap=el("loadBarWrap"),d=el("loadDetail");
+  if(bar)bar.style.width=pct+"%";
   if(t&&text)t.textContent=text;
-  if(pc)pc.textContent=Math.round(clamp(pct,0,100))+"%";
+  if(pc)pc.textContent=Math.round(pct)+"%";
+  if(wrap)wrap.setAttribute("aria-valuenow",Math.round(pct));
+  if(d&&detail)d.textContent=detail;
+}
+function rotateLoadTip(){
+  var tip=el("loadTip"); if(!tip||typeof LOAD_TIPS==="undefined")return;
+  var list=LOAD_TIPS[SET.language]||LOAD_TIPS.ar;
+  tip.textContent=list[loadTipIndex%list.length]; loadTipIndex++;
 }
 function initWorld(){
   paintAtlas(); atlasTex.needsUpdate=true; /* instant fallback, replaced by real photos */
-  if(detectQuality()==="low")applyQuality("low");
+  if(storedPrefs&&storedPrefs.set)applySettings();
+  else if(detectQuality()==="low")applyQuality("low");
   if(isSoftwareRenderer()){
     renderer.setPixelRatio(.4);
     if(cloudMesh)cloudMesh.visible=false;
   }
-  /* render sky + ocean behind the translucent loading screen right away */
   loadCampfireModel();
-  /* live island behind the menu on real GPUs; software GL waits for play */
+  camera.position.set(44,28,66); camera.lookAt(-6,10,0); vm.visible=false;
+  try{ updateEnvironment(0); renderer.render(scene,camera); }catch(e){}
   if(!isSoftwareRenderer())ensureFrameLoop();
-  /* recorded audio loads in the background; it never blocks entering the island.
-     On software GL it waits for the first tap so decoding cannot starve the build. */
   if(!isSoftwareRenderer()){
     audioLoading=true;
     loadAudioAssets(null,function(){ audioLoading=false;
-      if(AC&&AC.state==="running")startAmbience(); });
+      if(AC&&AC.state==="running"){ startAmbience(); startMusic(); } });
+  }
+  rotateLoadTip();
+  loadTipTimer=setInterval(rotateLoadTip,4500);
+  var completed=0;
+  function stageProgress(weight,fraction,label,detail){
+    setLoad(completed+weight*clamp(fraction,0,1),label,detail);
   }
   var stages=[
-    {label:"عم ينزّل خامات الجزيرة…",run:function(done){
-      loadRealTextures(function(n,total){ setLoad(4+n/total*30,"عم ينزّل خامات الجزيرة…"); },done); }},
-    {label:"عم يبني الجزيرة والكهوف…",run:function(done){
-      genTerrain(); plantForest(); buildStructures(); carveCaves();
+    {weight:18,label:function(){return t("loadingTextures");},run:function(done){
+      loadRealTextures(function(n,total){
+        stageProgress(18,n/total,t("loadingTextures"),n+" / "+total); },done); }},
+    {weight:8,label:function(){return t("loadingEnvironment");},run:function(done){
+      genTerrain(); plantForest(); done(); }},
+    {weight:6,label:function(){return t("initializingWorld");},run:function(done){
+      buildStructures(); carveCaves();
       oceanUni.uHeight.value=makeHeightTexture(); done(); }},
-    {label:"عم يركّب التضاريس…",run:function(done){ for(var a=0;a<3;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
-    {label:"عم يركّب التضاريس…",run:function(done){ for(var a=3;a<6;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
-    {label:"عم يركّب التضاريس…",run:function(done){ for(var a=6;a<9;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
-    {label:"عم يركّب التضاريس…",run:function(done){ for(var a=9;a<W/CH;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b);
+    {weight:7,label:function(){return t("buildingTerrain");},run:function(done){
+      for(var a=0;a<3;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
+    {weight:7,label:function(){return t("buildingTerrain");},run:function(done){
+      for(var a=3;a<6;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
+    {weight:7,label:function(){return t("buildingTerrain");},run:function(done){
+      for(var a=6;a<9;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b); done(); }},
+    {weight:7,label:function(){return t("buildingTerrain");},run:function(done){
+      for(var a=9;a<W/CH;a++)for(var b=0;b<W/CH;b++)buildChunk(a,b);
       refreshCampfires(); done(); }},
-    {label:"عم ينزّل نماذج الغابة والصخور…",run:function(done){
-      loadEnvModels(done); }},
-    {label:"عم يزرع الغابة والعشب والصخور…",run:function(done){
-      buildTrees(); addGrassAndRocks(); scatterProps(); finalizeProps();
+    {weight:20,label:function(){return t("loadingModels");},run:function(done){
+      loadEnvModels(done,function(n,total){
+        stageProgress(20,n/total,t("loadingModels"),n+" / "+total); }); }},
+    {weight:8,label:function(){return t("plantingForest");},run:function(done){
+      buildTrees(); done(); }},
+    {weight:7,label:function(){return t("preparingIsland");},run:function(done){
+      addGrassAndRocks(); scatterProps(); finalizeProps(); done(); }},
+    {weight:3,label:function(){return t("preparingGame");},run:function(done){
       addLandmarks(); addCabins(); scatterAnimals(); done(); }},
-    {label:"جاهز!",run:function(done){
+    {weight:2,label:function(){return t("preparingGame");},run:function(done){
       buildHotbar(); buildCompass(); buildCompassMarks(); updateViewmodel(); fitViewmodel(); bindInput();
-      applyQuality(detectQuality());
-      player.pos.copy(spawnPoint());
+      if(storedPrefs&&storedPrefs.set){ G.quality=SET.quality; applySettings(); }
+      else applyQuality(detectQuality());
+      player.pos.copy(worldSpawnPoint());
       G.ready=true;
-      setNetStatus("شارك كود الغرفة مع رفقاتك ليدخلوا نفس العالم");
-      setLoad(100,"جاهز! دوّر موبايلك بالعرض والعب");
-      setTimeout(function(){ var ls=el("loadScreen"); if(ls)ls.classList.add("done"); },120);
-      if(pendingSave){ var ps=pendingSave; pendingSave=null; restoreSave(ps); }
+      if(isSoftwareRenderer()){ try{ cullChunks(); updateEnvironment(0);
+        renderer.render(scene,camera); }catch(e){} }
+      else ensureFrameLoop();
+      setNetStatus(t("notConnected"));
+      setLoad(100,t("ready"),"Asheland "+GAME_VERSION);
+      clearInterval(loadTipTimer);
+      setTimeout(function(){ var ls=el("loadScreen");
+        if(ls){ ls.classList.add("done");
+          setTimeout(function(){ ls.classList.add("gone");
+            el("startScreen").classList.remove("loading"); },280); } },60);
+      if(typeof refreshMenuProfile==="function")refreshMenuProfile();
+      if(typeof refreshContinue==="function")refreshContinue();
+      var pendingWorld=rcReadJSON(RC_PENDING_KEY);
+      if(pendingWorld){ rcRemove(RC_PENDING_KEY);
+        if(typeof beginNewWorld==="function")beginNewWorld(pendingWorld,true); }
+      else if(rcReadJSON("rustcraft.autoContinue.v1")){
+        rcRemove("rustcraft.autoContinue.v1");
+        if(typeof continueSavedGame==="function")continueSavedGame(); }
+      else if(pendingSave){ var ps=pendingSave; pendingSave=null; restoreSave(ps); }
       window.__rc={MODELS:MODELS,trees:trees,surfaceY:surfaceY,heightAt:heightAt,
         perf:function(){ var i=renderer.info; return {fps:Math.round(fpsEMA),
           calls:i.render.calls,triangles:i.render.triangles,
           geometries:i.memory.geometries,textures:i.memory.textures,
           programs:i.programs?i.programs.length:0,quality:G.quality,
           dynStep:dynStep,pixelRatio:renderer.getPixelRatio()}; },
-        player:player,G:G,SET:SET,applyQuality:applyQuality,renderer:renderer,
+        player:player,G:G,SET:SET,PROFILE:PROFILE,WORLD:WORLD,applyQuality:applyQuality,renderer:renderer,
         scene:scene,camera:camera,cabinSpots:cabinSpots,groundY:groundY};
       try{
         var shot=new URLSearchParams(location.search).get("shot");
@@ -4513,20 +5270,23 @@ function initWorld(){
     }}
   ];
   var i=0;
-  (function next(){ if(i>=stages.length)return;
-    var stage=stages[i];
-    setLoad(4+i/stages.length*92,stage.label);
+  (function next(){
+    if(i>=stages.length)return;
+    var stage=stages[i], label=stage.label();
+    setLoad(completed,label,"Asheland");
     var advanced=false;
-    function done(){ if(advanced)return; advanced=true; i++;
-      if(i<stages.length)setLoad(4+i/stages.length*92);
+    function done(){ if(advanced)return; advanced=true;
+      completed+=stage.weight; i++;
+      setLoad(Math.min(100,completed),i<stages.length?stages[i].label():t("ready"));
       setTimeout(next,16); }
     try{ stage.run(done); }catch(err){
       var d=el("err"); d.style.display="block"; d.textContent="Error: "+err.message;
+      clearInterval(loadTipTimer);
       var ls=el("loadScreen"); if(ls)ls.classList.add("done"); }
-    setTimeout(done,20000); /* never hang on a slow asset */
+    setTimeout(done,20000); /* never hang forever on a failed asset */
   })();
 }
-setNetStatus("عم يبني الجزيرة الكبيرة… لحظة");
+setNetStatus("…");
 if(document.readyState==="complete")setTimeout(initWorld,60);
 else window.addEventListener("load",function(){ setTimeout(initWorld,60); });
 
@@ -4570,12 +5330,30 @@ ensurePeer=function(id,name,bot){ var pr=_ensurePeer(id,name,bot); electHost(); 
 var _removePeer=removePeer;
 removePeer=function(id){ _removePeer(id); electHost(); };
 
+function publicProfile(){
+  return {name:SET.showName?PROFILE.name:(SET.language==="en"?"Survivor":"ناجي"),
+    jacket:PROFILE.jacket,cap:PROFILE.cap,skin:PROFILE.skin};
+}
+function sendHello(){ if(net.online)mqttPublish("h",[net.id,publicProfile().name,publicProfile()]); }
 function setNetStatus(msg){ var s=el("netStatus"); if(s)s.textContent=msg;
-  var p=el("netPlate"); if(p)p.textContent=msg; }
+  var p=el("netPlate"); if(p)p.textContent=msg;
+  ["menuStatusDot","multiStatusDot"].forEach(function(id){
+    var d=el(id); if(d)d.classList.toggle("on",!!net.online); });
+  var line=el("menuWorldLine"); if(line)line.textContent=msg;
+  if(typeof refreshMenuProfile==="function")refreshMenuProfile();
+}
+function disconnectNet(){
+  wantOnline=false;
+  if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer=null; }
+  if(ws){ try{ if(net.online)mqttPublish("b",[net.id]); ws.close(); }catch(e){} ws=null; }
+  net.online=false; net.everConnected=false;
+  Object.keys(peers).forEach(function(id){ if(!peers[id].bot)removePeer(id); });
+  setNetStatus(t("notConnected"));
+}
 function connectNet(){
   if(!wantOnline)return;
   connectAttempts++;
-  setNetStatus("عم يتصل بالغرفة "+net.room+"…");
+  setNetStatus(t("connectingRoom")+" "+net.room+"…");
   try{ ws=new WebSocket(BROKERS[brokerIdx%BROKERS.length],"mqtt"); }
   catch(e){ scheduleReconnect(); return; }
   ws.binaryType="arraybuffer";
@@ -4600,8 +5378,8 @@ function connectNet(){
   };
   ws.onclose=function(){ ws=null;
     if(!wantOnline)return;
-    if(net.online){ net.online=false; setNetStatus("انقطع الاتصال — عم يعيد المحاولة…");
-      toast("انقطع النت، عم يعيد الاتصال لحالو",2600); }
+    if(net.online){ net.online=false; setNetStatus(t("connectionLost"));
+      toast(t("connectionLost"),2600); }
     scheduleReconnect();
   };
   ws.onerror=function(){ try{ws.close();}catch(e){} };
@@ -4614,7 +5392,7 @@ function scheduleReconnect(){
   reconnectDelay=Math.min(reconnectDelay*2,15000);
   if(!net.everConnected&&connectAttempts>=3&&G.started&&!Object.keys(peers).length){
     spawnBots();
-    setNetStatus("ما قدر يتصل — عم تلعب مع بوتات، ورح يضل يحاول");
+    setNetStatus(t("offlineBots"));
   }
 }
 function handleMqtt(type,body){
@@ -4623,12 +5401,12 @@ function handleMqtt(type,body){
     ws.send(mqttPacket(8,2,sub));
     net.online=true; reconnectDelay=1000;
     var first=!net.everConnected; net.everConnected=true;
-    setNetStatus("متصل · غرفة "+net.room);
-    if(first)toast("متصل! شارك الكود "+net.room+" مع رفقاتك",3600);
-    else toast("رجع الاتصال",2000);
+    setNetStatus(t("connectedRoom")+" · "+net.room);
+    if(first)toast(t("connectedShare")+" "+net.room,3600);
+    else toast(t("reconnected"),2000);
     /* remove bots once real online works */
     Object.keys(peers).forEach(function(id){ if(peers[id].bot)removePeer(id); });
-    mqttPublish("h",[net.id,net.name]);
+    sendHello();
     electHost();
     return;
   }
@@ -4641,10 +5419,10 @@ function handleMqtt(type,body){
   var from=msg[0];
   if(kind==="h"){
     var isNew=!peers[from];
-    ensurePeer(from,msg[1],false);
+    ensurePeer(from,msg[1],false,msg[2]||null);
     peers[from].lastSeen=performance.now();
-    if(isNew){ toast(msg[1]+" دخل الغرفة",2800); SFX.pickup();
-      mqttPublish("h",[net.id,net.name]);
+    if(isNew){ toast(msg[1]+" "+t("joinedRoom"),2800); SFX.pickup();
+      sendHello();
       if(editsLog.length){ /* send world edits in chunks */
         for(var i=0;i<editsLog.length;i+=180)
           mqttPublish("s",[net.id,from,editsLog.slice(i,i+180)]);
@@ -4688,18 +5466,21 @@ function handleMqtt(type,body){
     syncPuppetWolves(msg[1]);
   }
   else if(kind==="b"){
-    if(peers[from]){ toast(peers[from].name+" طلع من الغرفة"); removePeer(from); }
+    if(peers[from]){ toast(peers[from].name+" "+t("leftRoom")); removePeer(from); }
   }
 }
 net.sendEdit=function(x,y,z,t){ if(net.online)mqttPublish("e",[net.id,x,y,z,t]); };
 net.sendHit=function(to,dmg){ if(net.online)mqttPublish("hit",[net.id,to,dmg]); };
 net.tick=function(dt){
-  if(!wantOnline||!G.started)return;
+  if(!wantOnline)return;
   pingTimer-=dt;
   if(pingTimer<=0){ pingTimer=25;
     if(ws&&ws.readyState===1)ws.send(mqttPacket(12,0,[])); }
   if(!net.online)return;
-  posTimer-=dt; helloTimer-=dt; hostTimer-=dt;
+  helloTimer-=dt;
+  if(helloTimer<=0){ helloTimer=5; sendHello(); }
+  if(!G.started)return;
+  posTimer-=dt; hostTimer-=dt;
   var p=player.pos;
   var moved=!lastSentPos||lastSentPos.distanceTo(p)>.04;
   if(posTimer<=0){
@@ -4709,7 +5490,6 @@ net.tick=function(dt){
       r2(player.pitch),miningNow?1:0]);
     lastSentPos=p.clone();
   }
-  if(helloTimer<=0){ helloTimer=5; mqttPublish("h",[net.id,net.name]); }
   if(net.isHost&&hostTimer<=0){ hostTimer=2;
     mqttPublish("t",[net.id,r2(G.time),G.day]);
     var wolves=animals.filter(function(a){return a.kind==="wolf";}).map(function(a){
@@ -4788,61 +5568,87 @@ updatePeers=function(dt){
 };
 
 /* ================= internal updates (Velo-style) ================= */
-var GAME_VERSION="1.006", hostedVersion=null, updateChecked=false;
+var GAME_VERSION="1.008", hostedVersion=null, updateChecked=false;
 function versionNum(v){ return parseFloat(String(v).replace(/[^0-9.]/g,""))||0; }
 function serializeSave(){
-  return { v:GAME_VERSION, inv:inv, edits:editsLog.slice(-2500),
+  return { v:GAME_VERSION, savedAt:Date.now(), inv:Object.assign({},inv),
+    edits:editsLog.slice(-2500),
     pos:[r2(player.pos.x),r2(player.pos.y),r2(player.pos.z)],
-    yaw:player.yaw, hp:G.hp, food:G.food, water:G.water, stam:G.stam,
-    day:G.day, time:G.time, set:SET, quality:G.quality,
+    yaw:player.yaw, pitch:player.pitch, hp:G.hp, food:G.food, water:G.water, stam:G.stam,
+    day:G.day, time:G.time, set:Object.assign({},SET), quality:G.quality||SET.quality,
+    profile:Object.assign({},PROFILE), world:Object.assign({},WORLD),
     kills:G.kills, placed:G.placed, wood:G.wood, stoneGot:G.stoneGot,
     scrapGot:G.scrapGot, questIdx:G.questIdx,
-    name:net.name, room:wantOnline?net.room:"", started:G.started };
+    name:PROFILE.name, room:wantOnline?net.room:"", started:true };
 }
-function restoreSave(s){
-  if(!s)return;
+function saveGame(){
+  if(!G.ready||!G.started||saveDisabled)return false;
+  var ok=rcWriteJSON(RC_SAVE_KEY,serializeSave());
+  if(ok&&typeof refreshContinue==="function")refreshContinue();
+  return ok;
+}
+function readSavedGame(){ return rcReadJSON(RC_SAVE_KEY); }
+function applySaveData(s){
+  if(!s)return false;
+  if(s.profile){ Object.assign(PROFILE,s.profile); }
+  if(s.world){ Object.assign(WORLD,s.world);
+    if(WORLD.name==="جزيرة رست كرافت")WORLD.name=DEFAULT_WORLD.name; }
+  if(s.set){ Object.assign(SET,s.set); }
+  net.name=PROFILE.name;
+  Object.keys(inv).forEach(function(k){ inv[k]=0; });
   Object.keys(s.inv||{}).forEach(function(k){ inv[k]=s.inv[k]; });
   (s.edits||[]).forEach(function(ed){ applyEdit(ed[0],ed[1],ed[2],ed[3],true); });
   editsLog=(s.edits||[]).slice();
   G.hp=s.hp==null?100:s.hp; G.food=s.food==null?100:s.food;
   G.water=s.water==null?100:s.water; G.stam=s.stam==null?100:s.stam;
-  if(s.set){ Object.keys(s.set).forEach(function(k){ SET[k]=s.set[k]; });
-    G.quality=s.quality||G.quality; applySettings(); }
-  G.day=s.day||1; G.time=s.time==null?.3:s.time; G.kills=s.kills||0;
+  G.day=s.day||1; G.time=s.time==null?.34:s.time; G.kills=s.kills||0;
   G.placed=s.placed||0; G.wood=s.wood||0; G.stoneGot=s.stoneGot||0;
-  G.scrapGot=s.scrapGot||0; G.questIdx=s.questIdx||0;
-  if(s.name){ net.name=s.name; var ni=el("nameInput"); if(ni)ni.value=s.name; }
-  refreshHotbar();
-  if(s.started){
-    startGame();
-    if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
-    if(s.yaw!=null)player.yaw=s.yaw;
-    if(s.room){ net.room=s.room; wantOnline=true; connectNet(); }
-    else spawnBots();
-    toast("تحدّثت اللعبة ورجع عالمك متل ما كان",3600);
-  }
+  G.scrapGot=s.scrapGot||0; G.questIdx=s.questIdx||0; G.dead=false;
+  G.quality=s.quality||SET.quality; SET.quality=G.quality;
+  if(s.pos)player.pos.set(s.pos[0],s.pos[1]+.2,s.pos[2]);
+  if(s.yaw!=null)player.yaw=s.yaw;
+  if(s.pitch!=null)player.pitch=s.pitch;
+  applySettings();
+  if(typeof applyProfileToUI==="function")applyProfileToUI();
+  refreshHotbar(); updateViewmodel();
+  return true;
+}
+function restoreSave(s){
+  if(!applySaveData(s))return;
+  startGame({keepPosition:true,quiet:true});
+  if(s.room){ net.room=s.room; var ri=el("roomInput"); if(ri)ri.value=s.room;
+    wantOnline=true; connectAttempts=0; connectNet(); }
+  else if(WORLD.bots)spawnBots();
+  toast(t("worldRestored"),3600);
+}
+function continueSavedGame(){
+  if(G.started){ startGame({keepPosition:true,quiet:true}); return true; }
+  var s=readSavedGame(); if(!s)return false;
+  restoreSave(s); return true;
 }
 function checkForUpdate(manual){
-  var status=el("updateStatus");
+  var statusEl=el("updateStatus"), settingsStatus=el("settingsUpdateStatus");
+  function setStatus(msg){ if(statusEl)statusEl.textContent=msg;
+    if(settingsStatus)settingsStatus.textContent=msg; }
+  var status={set textContent(v){ setStatus(v); },
+    get textContent(){ return statusEl?statusEl.textContent:""; }};
   if(manual&&status)status.textContent="عم يتحقق من التحديثات…";
   fetch("assets/version.json?ts="+Date.now(),{cache:"no-store"})
     .then(function(r){ if(!r.ok)throw new Error("http "+r.status); return r.json(); })
     .then(function(data){
       hostedVersion=data.version; updateChecked=true;
       if(versionNum(hostedVersion)>versionNum(GAME_VERSION)){
-        el("updateBannerText").textContent=
-          "في تحديث جديد "+hostedVersion+" (نسختك "+GAME_VERSION+")"+
-          (data.notes?" — "+data.notes:"")+". عالمك وتقدمك بيضلوا محفوظين.";
+        el("updateBannerText").textContent=t("updateAvailable")+" "+hostedVersion+" ("+GAME_VERSION+")"+(data.notes?" — "+data.notes:"")+". "+t("worldKept");
         el("updateBanner").classList.remove("hidden");
-        if(status)status.textContent="في تحديث "+hostedVersion+" جاهز";
+        if(status)status.textContent=t("updateAvailable")+" "+hostedVersion;
       } else {
-        if(status)status.textContent="انت على أحدث نسخة ("+GAME_VERSION+")";
-        if(manual)toast("انت على أحدث نسخة "+GAME_VERSION);
+        if(status)status.textContent=t("latestVersion")+" ("+GAME_VERSION+")";
+        if(manual)toast(t("latestVersion")+" "+GAME_VERSION);
       }
     })
     .catch(function(){
-      if(status)status.textContent="ما قدر يتحقق هلق (نسختك "+GAME_VERSION+")";
-      if(manual)toast("ما قدر يتحقق من التحديث، جرّب بعد شوي");
+      if(status)status.textContent=t("updateCheckFailed")+" ("+GAME_VERSION+")";
+      if(manual)toast(t("updateCheckFailed"));
     });
 }
 function applyUpdate(){
@@ -4900,66 +5706,620 @@ function applyShotView(kind){
   player.pitch=pitch;
 }
 
-/* ================= start screen wiring ================= */
+/* ================= premium menu / settings wiring ================= */
+var I18N={
+ar:{tagline:"جزيرة بقاء قاسية — ابنِ، اصطد، واصمد",newGame:"لعبة جديدة",newGameSub:"عالم جديد على جزيرتك",
+continue:"تابع",noSave:"لا يوجد عالم محفوظ بعد",multiplayer:"اللعب الجماعي",multiSub:"أنشئ غرفة أو ادخل غرفة صديق",
+joinFriend:"انضم لصديق",joinSub:"أدخل كود الغرفة مباشرة",settings:"الإعدادات",settingsSub:"الرسومات والتحكم والصوت",
+customize:"تخصيص الشخصية",customizeSub:"الاسم والملابس والمظهر",exit:"خروج",exitSub:"إغلاق اللعبة",
+landscapeHint:"دوّر موبايلك بالعرض — اللعبة أحلى وأسهل هيك",currentWorld:"العالم الحالي",survivalDay:"يوم البقاء",
+graphics:"الرسومات",connection:"الاتصال",newWorld:"عالم جديد",
+newWorldIntro:"اختر ظروف النجاة قبل ما تنزل على الشط. الخيارات بتأثر فعلياً على الجوع والعطش والضرر وحدود الجزيرة.",
+back:"رجوع",worldName:"اسم العالم",worldSize:"حجم العالم",small:"صغير",standard:"قياسي",large:"كبير",
+worldSizeHelp:"الحجم يحدد منطقة الاستكشاف الآمنة حول قلب الجزيرة.",difficulty:"الصعوبة",relaxed:"هادئة",
+normal:"عادية",hard:"قاسية",survival:"بقاء",difficultyHelp:"الصعوبة تغيّر الضرر وسرعة الجوع والعطش.",
+survivalSettings:"إعدادات البقاء",hungerThirst:"الجوع والعطش",hungerThirstHelp:"لازم تاكل وتشرب لتعيش",
+coldNights:"برد الليل",coldHelp:"النار والجاكيت بيحمّوك",hostileWildlife:"حيوانات خطرة",hostileHelp:"ذئاب ودببة عدائية",
+botSurvivors:"ناجون بوتات",botsHelp:"سالم وليلى بيتجولوا معك",startingConditions:"ظروف البداية",startTime:"وقت البداية",
+morning:"الصبح",noon:"الظهر",dusk:"قبل الغروب",night:"الليل",startingKit:"عدّة البداية",basicKit:"أساسية",
+builderKit:"بنّاء",survivorKit:"ناجي مجهّز",spawnPoint:"نقطة النزول",beach:"الشط",townEdge:"طرف المدينة",
+factoryEdge:"قرب المصنع",newGameWarning:"إنشاء عالم جديد بيستبدل الحفظ الحالي بعد التأكيد.",createWorld:"أنشئ العالم والعب",
+multiIntro:"أنشئ غرفة وشارك الكود، أو ادخل كود صديقك. الاتصال بيبدأ هون قبل دخول العالم.",displayName:"اسم العرض",
+roomCode:"كود الغرفة",newCode:"كود جديد",inviteFriends:"انسخ الدعوة",connectionStatus:"حالة الاتصال",
+multiHelp:"إذا ما اتصلت الغرفة، فيك تدخل العالم ورح تضل اللعبة تحاول بالخلفية.",players:"اللاعبون",
+createRoom:"أنشئ غرفة",joinRoom:"انضم للغرفة",enterWorld:"ادخل العالم",
+customizeIntro:"غيّر الاسم ولون الجاكيت والقبعة ولون البشرة. المظهر بينشاف عند رفقاتك بالغرفة وبإيدك داخل اللعبة.",
+jacketColor:"لون الجاكيت",capColor:"لون القبعة",skinTone:"لون البشرة",done:"تم",exitTitle:"تطلع من اللعبة؟",
+exitIntro:"رح ينحفظ عالمك وإعداداتك قبل الخروج.",stay:"ابقى",
+exitFallback:"المتصفح منع الإغلاق التلقائي. فيك تسكّر التطبيق أو التبويب هلق، وحفظك جاهز.",paused:"إيقاف مؤقت",
+resume:"كمّل لعب",saveNow:"احفظ هلق",landscape:"ملء الشاشة بالعرض",respawn:"ارجع لنقطة البداية",mainMenu:"القائمة الرئيسية",
+settingsIntro:"كل تغيير بينطبق فوراً وبينحفظ على جهازك.",controls:"التحكم",audio:"الصوت",gameplay:"أسلوب اللعب",
+accountPrivacy:"الحساب والخصوصية",support:"الدعم",graphicsIntro:"اختر مستوى جاهز أو عدّل كل عنصر. الجودة التكيفية بتخفف الحمل إذا نزلت الإطارات.",
+qualityPreset:"مستوى الجودة",low:"خفيفة",medium:"متوسطة",high:"عالية",ultra:"ألترا",resolutionScale:"دقة العرض",
+viewDistance:"مسافة الرؤية",vegetationDensity:"كثافة النباتات",fpsLimit:"حد الإطارات",unlimited:"بدون حد",
+shadowQuality:"جودة الظلال",off:"بدون",textureQuality:"جودة الخامات",fullRealistic:"واقعية كاملة",
+antiAliasing:"تنعيم الحواف",auto:"تلقائي",on:"تشغيل",aaHelp:"بينطبق عند إعادة تشغيل اللعبة حتى ما ينقطع عالمك.",
+motionEffects:"المؤثرات الحركية",cameraMotion:"حركة الكاميرا والجسيمات",motionHelp:"اهتزاز المشي وحركة القائمة والأوراق",
+controlsIntro:"اضبط النظر والعصا والأزرار على مقاس إيدك وشاشتك.",cameraSensitivity:"حساسية الكاميرا",
+joystickSensitivity:"حساسية عصا التحكم",buttonSize:"حجم الأزرار",buttonPosition:"مواضع الأزرار",defaultLayout:"قياسي",
+compactLayout:"مدمج",leftHanded:"لليد اليسرى",hudOpacity:"شفافية واجهة اللعب",touchFeedback:"اللمس والاهتزاز",
+invertCamera:"عكس الكاميرا عمودياً",vibration:"الاهتزاز",vibrationHelp:"عند الضرب والإصابة",customHud:"تخصيص واجهة الموبايل",
+customHudHelp:"حجم الأزرار ومواضعها والشفافية فوق بيغيّروا العصا وأزرار الحركة فوراً. جرّب «لليد اليسرى» لتبديل الجهات.",
+audioIntro:"أصوات بيئة ومؤثرات مسجّلة، مع موسيقى محيطية هادية.",masterVolume:"الصوت الرئيسي",musicVolume:"الموسيقى",
+environmentVolume:"صوت البيئة",sfxVolume:"المؤثرات الصوتية",muteAll:"كتم كل الأصوات",
+gameplayIntro:"اللغة ومجال الرؤية وعلامة التصويب وواجهة اللعب.",language:"اللغة",fieldOfView:"مجال الرؤية",
+crosshairStyle:"شكل علامة التصويب",cross:"صليب",dot:"نقطة",circle:"دائرة",crosshairColor:"لون علامة التصويب",
+white:"أبيض",orange:"برتقالي",champagne:"ذهبي",green:"أخضر",crosshairSize:"حجم علامة التصويب",hudVisibility:"ظهور واجهة اللعب",
+fullHud:"كاملة",minimalHud:"مختصرة",hiddenHud:"مخفية",damageIndicators:"مؤشرات الضرر",damageHelp:"وميض الإصابة وعلامة إصابة الهدف",
+accountIntro:"ملفك محلي على هالجهاز. ما في حساب سحابي ولا تتبّع داخل اللعبة.",accountInfo:"معلومات الحساب",privacy:"الخصوصية",
+showNameInRoom:"إظهار اسمي بالغرفة",showNameHelp:"إذا أوقفته، بيظهر اسمك «ناجي» عند اللاعبين",saveManagement:"إدارة الحفظ والبيانات",
+exportSave:"تصدير الحفظ",importSave:"استيراد حفظ",dangerZone:"حذف البيانات",resetSettings:"إعادة الإعدادات",
+deleteSave:"حذف العالم المحفوظ",supportIntro:"مساعدة سريعة، أسئلة شائعة، وتقرير مشكلة جاهز للنسخ.",
+faq1q:"كيف بلعب مع رفقاتي؟",faq1a:"من القائمة اختر اللعب الجماعي، أنشئ غرفة، وانسخ الدعوة. رفيقك بيدخل نفس الكود من «انضم لصديق».",
+faq2q:"اللعبة بطيئة على موبايلي، شو أعمل؟",faq2a:"اختر جودة خفيفة، خفّض دقة العرض وكثافة النباتات، وخلّي حد الإطارات 30. الجودة التكيفية بتساعد تلقائياً كمان.",
+faq3q:"كيف بينحفظ عالمي؟",faq3a:"اللعبة بتحفظ تلقائياً على جهازك أثناء اللعب وعند الإيقاف المؤقت والخروج. فيك تصدّر نسخة من الحساب والخصوصية.",
+faq4q:"شو أعمل بأول ليلة؟",faq4a:"اقطع خشب، اكسر حجر، اصنع نار مخيم، وابنِ جدران قبل الغروب. الذئاب بتنشط بالليل والبرد بيقتل إذا ما تدفّيت.",
+versionInfo:"معلومات النسخة",checkUpdates:"تحقق من التحديثات",reportProblem:"الإبلاغ عن مشكلة",
+reportHelp:"بينسخ تقرير فيه النسخة والجودة والأداء بدون اسمك أو كود غرفتك.",copyReport:"انسخ تقرير المشكلة",
+skipCinematic:"تخطي الحركة السينمائية",loadingTextures:"عم يجهّز الخامات…",loadingEnvironment:"عم يبني البيئة…",
+initializingWorld:"عم يهيّئ العالم والكهوف…",buildingTerrain:"عم يركّب التضاريس…",loadingModels:"عم ينزّل النماذج ثلاثية الأبعاد…",
+plantingForest:"عم يزرع الغابة…",preparingIsland:"عم يجهّز الصخور والموارد…",preparingGame:"عم يجهّز اللعبة…",ready:"جاهز!",
+notConnected:"غير متصل",connectingRoom:"عم يتصل بالغرفة",connectedRoom:"متصل · غرفة",connectionLost:"انقطع الاتصال — عم يعيد المحاولة…",
+offlineBots:"ما قدر يتصل — عم تلعب مع بوتات، ورح يضل يحاول",connectedShare:"متصل! شارك الكود",reconnected:"رجع الاتصال",
+joinedRoom:"دخل الغرفة",leftRoom:"طلع من الغرفة",worldRestored:"رجع عالمك متل ما كان",updateAvailable:"في تحديث جديد",
+worldKept:"عالمك وتقدمك بيضلوا محفوظين",latestVersion:"انت على أحدث نسخة",updateCheckFailed:"ما قدر يتحقق من التحديث هلق",
+checkingUpdates:"عم يتحقق من التحديثات…",loadingIsland:"الجزيرة عم تنبنى… لحظة",copied:"اننسخ",inviteText:"كود غرفة Asheland",
+saved:"انحفظ عالمك",confirmCreate:"اضغط مرة تانية لتأكيد استبدال الحفظ",confirmDelete:"اضغط مرة تانية لتأكيد الحذف",
+confirmReset:"اضغط مرة تانية لتأكيد إعادة الإعدادات",deleted:"انحذف العالم المحفوظ",settingsReset:"رجعت الإعدادات للافتراضي",
+exported:"انصدّر الحفظ",imported:"استوردنا الحفظ — عم نعيد تشغيل الجزيرة",invalidSave:"ملف الحفظ مو صالح",
+noSaveExport:"ما في حفظ لتصديره بعد",reportCopied:"اننسخ تقرير المشكلة",day:"اليوم",survivor:"ناجي على الجزيرة",
+guestLocal:"ضيف محلي",playerId:"رقم اللاعب",version:"النسخة",you:"انت",bot:"بوت",host:"المضيف",
+islandReady:"الجزيرة جاهزة",aaRestart:"تنعيم الحواف بينطبق عند إعادة التشغيل",rotateLandscape:"إذا ما دارت الشاشة، دوّر الموبايل بإيدك"},
+en:{tagline:"A harsh survival island — build, hunt, endure",newGame:"New Game",newGameSub:"Start a fresh island world",
+continue:"Continue",noSave:"No saved world yet",multiplayer:"Multiplayer",multiSub:"Create a room or join a friend",
+joinFriend:"Join Friend",joinSub:"Enter a room code directly",settings:"Settings",settingsSub:"Graphics, controls and audio",
+customize:"Customize Character",customizeSub:"Name, clothing and appearance",exit:"Exit Game",exitSub:"Close the game",
+landscapeHint:"Rotate your phone to landscape for the best view",currentWorld:"Current world",survivalDay:"Survival day",
+graphics:"Graphics",connection:"Connection",newWorld:"New World",
+newWorldIntro:"Choose your survival conditions before landing. These options really affect hunger, thirst, damage and the island boundary.",
+back:"Back",worldName:"World name",worldSize:"World size",small:"Small",standard:"Standard",large:"Large",
+worldSizeHelp:"Size sets the safe exploration area around the island core.",difficulty:"Difficulty",relaxed:"Relaxed",
+normal:"Normal",hard:"Hard",survival:"Survival",difficultyHelp:"Difficulty changes damage and hunger/thirst rates.",
+survivalSettings:"Survival settings",hungerThirst:"Hunger & thirst",hungerThirstHelp:"Eat and drink to stay alive",
+coldNights:"Cold nights",coldHelp:"Fire and a jacket protect you",hostileWildlife:"Hostile wildlife",hostileHelp:"Aggressive wolves and bears",
+botSurvivors:"Bot survivors",botsHelp:"Salem and Layla roam with you",startingConditions:"Starting conditions",startTime:"Start time",
+morning:"Morning",noon:"Noon",dusk:"Before dusk",night:"Night",startingKit:"Starting kit",basicKit:"Basic",
+builderKit:"Builder",survivorKit:"Equipped survivor",spawnPoint:"Landing point",beach:"Beach",townEdge:"Town edge",
+factoryEdge:"Near factory",newGameWarning:"Creating a new world replaces your current save after confirmation.",createWorld:"Create World & Play",
+multiIntro:"Create a room and share the code, or enter a friend's code. Connection starts here before entering the world.",displayName:"Display name",
+roomCode:"Room code",newCode:"New code",inviteFriends:"Copy invite",connectionStatus:"Connection status",
+multiHelp:"If the room cannot connect, you can still enter and the game will keep retrying.",players:"Players",
+createRoom:"Create Room",joinRoom:"Join Room",enterWorld:"Enter World",
+customizeIntro:"Change your name, jacket, cap and skin tone. Friends see it in rooms, and you see it on your arm in game.",
+jacketColor:"Jacket colour",capColor:"Cap colour",skinTone:"Skin tone",done:"Done",exitTitle:"Exit the game?",
+exitIntro:"Your world and settings will be saved before leaving.",stay:"Stay",
+exitFallback:"The browser blocked automatic closing. You can close the app or tab now; your save is ready.",paused:"Paused",
+resume:"Resume",saveNow:"Save now",landscape:"Fullscreen landscape",respawn:"Return to start",mainMenu:"Main menu",
+settingsIntro:"Every change applies immediately and is saved on your device.",controls:"Controls",audio:"Audio",gameplay:"Gameplay",
+accountPrivacy:"Account & Privacy",support:"Support",graphicsIntro:"Choose a preset or tune each element. Adaptive quality reduces load if FPS drops.",
+qualityPreset:"Quality preset",low:"Low",medium:"Medium",high:"High",ultra:"Ultra",resolutionScale:"Resolution scale",
+viewDistance:"View distance",vegetationDensity:"Vegetation density",fpsLimit:"FPS limit",unlimited:"Unlimited",
+shadowQuality:"Shadow quality",off:"Off",textureQuality:"Texture quality",fullRealistic:"Full realistic",
+antiAliasing:"Anti-aliasing",auto:"Auto",on:"On",aaHelp:"Applies on next launch so your world is not interrupted.",
+motionEffects:"Motion effects",cameraMotion:"Camera motion & particles",motionHelp:"Walk bob, menu motion and drifting leaves",
+controlsIntro:"Tune look, joystick and buttons for your hands and screen.",cameraSensitivity:"Camera sensitivity",
+joystickSensitivity:"Joystick sensitivity",buttonSize:"Button size",buttonPosition:"Button positioning",defaultLayout:"Default",
+compactLayout:"Compact",leftHanded:"Left-handed",hudOpacity:"HUD opacity",touchFeedback:"Touch & vibration",
+invertCamera:"Invert camera Y",vibration:"Vibration",vibrationHelp:"On hits and damage",customHud:"Custom mobile HUD",
+customHudHelp:"Button size, positioning and opacity above change the joystick and action buttons immediately. Try Left-handed to swap sides.",
+audioIntro:"Recorded environment and effects, with quiet ambient music.",masterVolume:"Master volume",musicVolume:"Music volume",
+environmentVolume:"Environment volume",sfxVolume:"Sound effects volume",muteAll:"Mute all sounds",
+gameplayIntro:"Language, field of view, crosshair and HUD.",language:"Language",fieldOfView:"Field of view",
+crosshairStyle:"Crosshair style",cross:"Cross",dot:"Dot",circle:"Circle",crosshairColor:"Crosshair colour",
+white:"White",orange:"Orange",champagne:"Champagne",green:"Green",crosshairSize:"Crosshair size",hudVisibility:"HUD visibility",
+fullHud:"Full",minimalHud:"Minimal",hiddenHud:"Hidden",damageIndicators:"Damage indicators",damageHelp:"Damage flash and hit marker",
+accountIntro:"Your profile is local to this device. There is no cloud account or in-game tracking.",accountInfo:"Account information",privacy:"Privacy",
+showNameInRoom:"Show my name in rooms",showNameHelp:"When off, players see you as “Survivor”",saveManagement:"Data & save management",
+exportSave:"Export save",importSave:"Import save",dangerZone:"Delete data",resetSettings:"Reset settings",
+deleteSave:"Delete saved world",supportIntro:"Quick help, FAQs and a copy-ready problem report.",
+faq1q:"How do I play with friends?",faq1a:"Choose Multiplayer, create a room and copy the invite. Your friend enters the same code under Join Friend.",
+faq2q:"The game is slow on my phone. What can I do?",faq2a:"Choose Low quality, reduce resolution and vegetation, and set the FPS limit to 30. Adaptive quality also helps automatically.",
+faq3q:"How is my world saved?",faq3a:"The game saves automatically on your device while playing, when paused and when exiting. You can export a copy under Account & Privacy.",
+faq4q:"What should I do before the first night?",faq4a:"Chop wood, break stone, craft a campfire and build walls before dusk. Wolves hunt at night and cold can kill without warmth.",
+versionInfo:"Version information",checkUpdates:"Check for updates",reportProblem:"Report a problem",
+reportHelp:"Copies a report with version, quality and performance, without your name or room code.",copyReport:"Copy problem report",
+skipCinematic:"Skip cinematic motion",loadingTextures:"Preparing textures…",loadingEnvironment:"Loading environment…",
+initializingWorld:"Initializing world and caves…",buildingTerrain:"Building terrain…",loadingModels:"Loading 3D models…",
+plantingForest:"Planting the forest…",preparingIsland:"Preparing rocks and resources…",preparingGame:"Preparing game…",ready:"Ready!",
+notConnected:"Not connected",connectingRoom:"Connecting to room",connectedRoom:"Connected · room",connectionLost:"Connection lost — retrying…",
+offlineBots:"Could not connect — playing with bots while retrying",connectedShare:"Connected! Share code",reconnected:"Connection restored",
+joinedRoom:"joined the room",leftRoom:"left the room",worldRestored:"Your world is back as you left it",updateAvailable:"Update available",
+worldKept:"Your world and progress will be kept",latestVersion:"You are on the latest version",updateCheckFailed:"Could not check for updates now",
+checkingUpdates:"Checking for updates…",loadingIsland:"The island is still building…",copied:"Copied",inviteText:"Asheland room code",
+saved:"World saved",confirmCreate:"Press again to replace your save",confirmDelete:"Press again to confirm deletion",
+confirmReset:"Press again to reset settings",deleted:"Saved world deleted",settingsReset:"Settings reset to defaults",
+exported:"Save exported",imported:"Save imported — restarting the island",invalidSave:"That save file is not valid",
+noSaveExport:"There is no save to export yet",reportCopied:"Problem report copied",day:"Day",survivor:"Island survivor",
+guestLocal:"Local guest",playerId:"Player ID",version:"Version",you:"you",bot:"bot",host:"host",
+islandReady:"Island ready",aaRestart:"Anti-aliasing applies on next launch",rotateLandscape:"If it does not rotate, turn your phone manually"}
+};
+var LOAD_TIPS={
+ar:["نصيحة: اجمع الخشب والحجر قبل الغروب، وابنِ نار مخيم تحميك من برد الليل.",
+"نصيحة: البراميل والصناديق بالمدينة والمصنع فيها خردة وموارد نادرة.",
+"نصيحة: اشرب من البحيرات بزر اليد، واصطد السمك بالرمح قبل ما يعطش جسمك.",
+"نصيحة: طوّر جدرانك للمعدن إذا بدك قاعدة تصمد ضد الذئاب واللاعبين."],
+en:["Tip: Gather wood and stone before dusk, then build a campfire against the cold night.",
+"Tip: Barrels and crates in town and the factory hold scrap and rare resources.",
+"Tip: Drink from lakes with the hand button and spear fish before thirst takes hold.",
+"Tip: Upgrade walls to metal if you want a base that survives wolves and players."]};
+function t(key){
+  if(typeof I18N==="undefined")return key;
+  var lang=SET.language==="en"?"en":"ar";
+  return (I18N[lang]&&I18N[lang][key])||I18N.ar[key]||key;
+}
+function qualityLabel(q){ return t(q||SET.quality||"medium"); }
+function applyLanguage(lang){
+  SET.language=lang==="en"?"en":"ar";
+  document.documentElement.lang=SET.language;
+  document.documentElement.dir=SET.language==="en"?"ltr":"rtl";
+  document.querySelectorAll("[data-i18n]").forEach(function(node){
+    node.textContent=t(node.getAttribute("data-i18n")); });
+  var langBtn=el("menuLangBtn"); if(langBtn)langBtn.textContent=SET.language==="en"?"عربي":"EN";
+  var room=el("roomInput"); if(room)room.placeholder=SET.language==="en"?"CODE":"ABC12";
+  savePrefs(); syncSettingsUI(); refreshMenuProfile(); refreshContinue();
+  refreshMultiplayerList(); refreshPause();
+  if(!net.online&&!wantOnline)setNetStatus(t("notConnected"));
+  else if(net.online)setNetStatus(t("connectedRoom")+" · "+net.room);
+  rotateLoadTip();
+}
+function refreshMenuProfile(){
+  if(!el("profileName"))return;
+  el("profileName").textContent=PROFILE.name;
+  el("profileSub").textContent=t("survivor")+" · "+t(WORLD.difficulty);
+  el("profileWorld").textContent=WORLD.name;
+  el("profileDay").textContent=G.day||1;
+  el("profileQuality").textContent=qualityLabel();
+  el("profileConnection").textContent=net.online?(t("connectedRoom")+" "+net.room):
+    (wantOnline?t("connectingRoom"):t("notConnected"));
+  el("versionLabel").textContent=t("version")+" "+GAME_VERSION;
+  var line=el("menuWorldLine");
+  if(line&&!wantOnline&&!net.online)line.textContent=WORLD.name+" · "+t("day")+" "+(G.day||1);
+}
+function refreshContinue(){
+  var btn=el("menuContinueBtn"),sub=el("continueSub"); if(!btn||!sub)return;
+  var save=readSavedGame();
+  btn.disabled=!G.started&&!save;
+  if(G.started)sub.textContent=WORLD.name+" · "+t("day")+" "+G.day;
+  else if(save)sub.textContent=((save.world&&save.world.name)||WORLD.name)+" · "+t("day")+" "+(save.day||1);
+  else sub.textContent=t("noSave");
+}
+function refreshMultiplayerList(){
+  var list=el("multiPlayerList"); if(!list)return;
+  list.innerHTML="";
+  function row(name,note,color){
+    var d=document.createElement("div"); d.className="playerRow";
+    var a=document.createElement("span"); a.className="avatarDot";
+    a.textContent=(name||"?").trim().slice(0,1).toUpperCase();
+    if(color)a.style.background=color;
+    var b=document.createElement("span"); b.textContent=name;
+    var small=document.createElement("small"); small.textContent=note||"";
+    d.appendChild(a); d.appendChild(b); d.appendChild(small); list.appendChild(d);
+  }
+  row(PROFILE.name,t("you")+(net.isHost&&net.online?" · "+t("host"):""),PROFILE.jacket);
+  Object.keys(peers).forEach(function(id){
+    var pr=peers[id];
+    row(pr.name,pr.bot?t("bot"):(net.hostId===id?t("host"):""),
+      pr.profile&&pr.profile.jacket?pr.profile.jacket:null);
+  });
+  refreshMenuProfile();
+}
+function refreshPause(){
+  var line=el("pauseWorldLine");
+  if(line)line.textContent=WORLD.name+" · "+t("day")+" "+G.day+" · "+qualityLabel();
+  var v=el("pauseVersion"); if(v)v.textContent="Asheland "+GAME_VERSION;
+}
+function showMenuScreen(name){
+  menuScreen=name;
+  ["newGameScreen","multiplayerScreen","customizeScreen","exitScreen"].forEach(function(id){
+    el(id).classList.toggle("hidden",id!==name); });
+  if(name==="multiplayerScreen")refreshMultiplayerList();
+  if(name==="customizeScreen")applyProfileToUI();
+}
+function openSettings(from){
+  settingsReturn=from||(G.started?"pause":"menu");
+  el("pauseScreen").classList.add("hidden");
+  el("settingsScreen").classList.remove("hidden");
+  syncSettingsUI(); refreshAccountInfo();
+}
+function closeSettings(){
+  el("settingsScreen").classList.add("hidden");
+  if(settingsReturn==="pause"&&G.started){ refreshPause(); el("pauseScreen").classList.remove("hidden"); }
+  else if(!G.started)el("startScreen").classList.remove("hidden");
+}
+function applyProfileToUI(){
+  net.name=PROFILE.name;
+  ["nameInput","customNameInput","accountNameInput"].forEach(function(id){
+    var input=el(id); if(input&&document.activeElement!==input)input.value=PROFILE.name; });
+  document.querySelectorAll(".svgJacket").forEach(function(n){ n.setAttribute("fill",PROFILE.jacket); });
+  document.querySelectorAll(".svgCap").forEach(function(n){ n.setAttribute("fill",PROFILE.cap); });
+  document.querySelectorAll(".svgSkin").forEach(function(n){ n.setAttribute("fill",PROFILE.skin); });
+  [["jacketSwatches",PROFILE.jacket],["capSwatches",PROFILE.cap],["skinSwatches",PROFILE.skin]]
+    .forEach(function(pair){
+      var box=el(pair[0]); if(!box)return;
+      Array.prototype.forEach.call(box.children,function(btn){
+        btn.classList.toggle("active",btn.getAttribute("data-color")===pair[1]); });
+    });
+  refreshMenuProfile(); refreshMultiplayerList();
+}
+function refreshAccountInfo(){
+  var info=el("accountInfoText"); if(!info)return;
+  info.textContent=t("guestLocal")+" · "+t("playerId")+": "+net.id+" · Asheland "+GAME_VERSION;
+  var v=el("settingsVersion"); if(v)v.textContent="Asheland "+GAME_VERSION+" · "+qualityLabel();
+}
 function randomRoom(){ var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";
   for(var i=0;i<5;i++)s+=chars[(Math.random()*chars.length)|0]; return s; }
-(function wireStart(){
-  var roomInput=el("roomInput"), nameInput=el("nameInput");
-  if(roomInput&&!roomInput.value)roomInput.value=randomRoom();
-  el("versionLabel").textContent="النسخة "+GAME_VERSION;
-  el("pauseVersion").textContent="RustCraft "+GAME_VERSION;
-  el("playOnlineBtn").addEventListener("click",function(){
-    if(!G.ready){ toast("الجزيرة عم تنبنى… لحظة"); return; }
-    net.name=(nameInput.value||"").trim()||"ناجي";
-    net.room=((roomInput.value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,""))||randomRoom();
-    roomInput.value=net.room;
-    wantOnline=true; connectAttempts=0;
-    startGame(); connectNet();
+function copyText(text,msg){
+  function done(){ toast(msg||t("copied")); }
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(done).catch(function(){ toast(text,4200); });
+  else toast(text,4200);
+}
+function downloadText(filename,text){
+  var blob=new Blob([text],{type:"application/json"});
+  var url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },400);
+}
+function segmentedValue(id){
+  var box=el(id),active=box?box.querySelector("button.active"):null;
+  return active?active.getAttribute("data-value"):null;
+}
+function setSegmented(id,value){
+  var box=el(id); if(!box)return;
+  Array.prototype.forEach.call(box.children,function(btn){
+    btn.classList.toggle("active",btn.getAttribute("data-value")===value); });
+}
+function switchValue(id){ var n=el(id); return n&&n.getAttribute("aria-checked")==="true"; }
+function setSwitch(id,value){ var n=el(id); if(n)n.setAttribute("aria-checked",value?"true":"false"); }
+function syncWorldForm(){
+  el("worldNameInput").value=WORLD.name;
+  setSegmented("worldSizeSeg",WORLD.size);
+  setSegmented("difficultySeg",WORLD.difficulty);
+  setSwitch("optNeeds",WORLD.needs); setSwitch("optCold",WORLD.cold);
+  setSwitch("optHostile",WORLD.hostile); setSwitch("optBots",WORLD.bots);
+  el("startTimeSelect").value=String(WORLD.startTime);
+  el("startKitSelect").value=WORLD.kit;
+  el("spawnSelect").value=WORLD.spawn;
+}
+function readWorldForm(){
+  return {name:(el("worldNameInput").value||"").trim()||DEFAULT_WORLD.name,
+    size:segmentedValue("worldSizeSeg")||"standard",
+    difficulty:segmentedValue("difficultySeg")||"normal",
+    needs:switchValue("optNeeds"),cold:switchValue("optCold"),
+    hostile:switchValue("optHostile"),bots:switchValue("optBots"),
+    startTime:parseFloat(el("startTimeSelect").value)||.34,
+    kit:el("startKitSelect").value,spawn:el("spawnSelect").value};
+}
+function resetInventoryForKit(kit){
+  Object.keys(inv).forEach(function(k){ inv[k]=0; });
+  inv.plank=12; inv.campfire=1; inv.berries=3; inv.wall=4;
+  if(kit==="builder"){ inv.plank=48; inv.wall=12; inv.foundation=6; inv.roof=4; inv.door=2; inv.campfire=2; }
+  if(kit==="survivor"){ inv.plank=24; inv.wall=8; inv.berries=8; inv.cookedMeat=2;
+    inv.bandage=2; inv.hatchet=1; inv.jacket=1; }
+}
+function clearAllPeers(){
+  Object.keys(peers).slice().forEach(function(id){ removePeer(id); });
+}
+function beginNewWorld(world,fromPending){
+  if(!G.ready){ toast(t("loadingIsland")); return; }
+  if(!fromPending&&(G.started||editsLog.length)){
+    Object.assign(WORLD,world); savePrefs();
+    rcWriteJSON(RC_PENDING_KEY,world); rcRemove(RC_SAVE_KEY);
+    location.reload(); return;
+  }
+  Object.assign(WORLD,world); savePrefs(); saveDisabled=false;
+  disconnectNet(); clearAllPeers();
+  resetInventoryForKit(WORLD.kit);
+  G.hp=100; G.food=100; G.water=100; G.stam=100; G.exhausted=false; G.dead=false;
+  G.day=1; G.time=WORLD.startTime; G.kills=0; G.placed=0; G.wood=0; G.stoneGot=0;
+  G.scrapGot=0; G.questIdx=0; editsLog=[];
+  player.pos.copy(worldSpawnPoint()); player.vel.set(0,0,0);
+  refreshHotbar(); updateViewmodel(); refreshMenuProfile();
+  startGame({keepPosition:true});
+  if(WORLD.bots)spawnBots();
+  saveGame();
+}
+function returnToMainMenu(){
+  saveGame();
+  G.started=false; G.paused=false;
+  el("hud").style.display="none";
+  el("pauseScreen").classList.add("hidden");
+  el("settingsScreen").classList.add("hidden");
+  el("startScreen").classList.remove("hidden");
+  showMenuScreen("main"); refreshContinue(); refreshMenuProfile();
+  if(document.exitPointerLock)document.exitPointerLock();
+}
+function currentRoomCode(){
+  var input=el("roomInput");
+  var code=((input.value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"")).slice(0,8);
+  if(!code)code=randomRoom();
+  input.value=code; return code;
+}
+function connectLobby(create){
+  if(!G.ready){ toast(t("loadingIsland")); return; }
+  PROFILE.name=(el("nameInput").value||"").trim()||PROFILE.name;
+  net.name=PROFILE.name; savePrefs(); applyProfileToUI();
+  if(create)el("roomInput").value=randomRoom();
+  var code=currentRoomCode();
+  if(net.online&&net.room===code){ setNetStatus(t("connectedRoom")+" · "+code); return; }
+  disconnectNet();
+  Object.keys(peers).forEach(function(id){ if(peers[id].bot)removePeer(id); });
+  net.room=code; wantOnline=true; connectAttempts=0; reconnectDelay=1000;
+  connectNet(); refreshMultiplayerList();
+}
+function enterMultiplayerWorld(){
+  if(!G.ready){ toast(t("loadingIsland")); return; }
+  if(!wantOnline||!net.room)connectLobby(false);
+  else if(!net.online&&!ws)connectNet();
+  Object.keys(peers).forEach(function(id){ if(peers[id].bot)removePeer(id); });
+  var keep=false;
+  if(!G.started){
+    var save=readSavedGame();
+    if(save){ applySaveData(save); keep=true;
+      if(save.room&&save.room!==net.room){ /* lobby room wins */ } }
+  } else keep=true;
+  startGame({keepPosition:keep});
+  saveGame();
+}
+function bindSwitch(id,onChange){
+  var node=el(id); if(!node)return;
+  node.addEventListener("click",function(){
+    var value=node.getAttribute("aria-checked")!=="true";
+    node.setAttribute("aria-checked",value?"true":"false");
+    if(onChange)onChange(value);
   });
-  el("playSoloBtn").addEventListener("click",function(){
-    if(!G.ready){ toast("الجزيرة عم تنبنى… لحظة"); return; }
-    net.name=(nameInput.value||"").trim()||"ناجي";
-    wantOnline=false;
-    startGame(); spawnBots();
-    setNetStatus("وضع لحالك مع بوتات");
+}
+function armButton(btn,msg){
+  if(btn.getAttribute("data-armed")==="1"){ btn.removeAttribute("data-armed"); return true; }
+  btn.setAttribute("data-armed","1"); toast(msg,3600);
+  setTimeout(function(){ btn.removeAttribute("data-armed"); },5000);
+  return false;
+}
+
+(function wirePremiumUI(){
+  /* ambient menu particles */
+  ["menuParticles","menuParticlesLoad"].forEach(function(id){
+    var box=el(id); if(!box)return;
+    box.style.position="absolute"; box.style.inset="0"; box.style.overflow="hidden"; box.style.pointerEvents="none";
+    for(var i=0;i<30;i++){ var dot=document.createElement("i");
+      dot.style.position="absolute"; dot.style.left=(Math.random()*100)+"%";
+      dot.style.top=(45+Math.random()*55)+"%";
+      dot.style.width=dot.style.height=(2+Math.random()*3)+"px";
+      dot.style.borderRadius="50%"; dot.style.background="rgba(255,190,120,.72)";
+      dot.style.boxShadow="0 0 8px rgba(255,122,69,.65)";
+      dot.style.animation="rcDrift "+(7+Math.random()*9)+"s linear "+(-Math.random()*10)+"s infinite";
+      box.appendChild(dot); }
   });
-  el("newRoomBtn").addEventListener("click",function(){ roomInput.value=randomRoom(); });
+
+  el("roomInput").value=randomRoom();
+  el("pauseVersion").textContent="Asheland "+GAME_VERSION;
+  syncWorldForm(); applyProfileToUI(); applyLanguage(SET.language);
+  applySettings(); refreshContinue(); refreshMultiplayerList(); refreshAccountInfo();
+
+  document.querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click",function(){ initAudio(); SFX.click(); vibrate(10); }); });
+
+  el("skipCinematicBtn").addEventListener("click",function(){
+    cinematicEnabled=false; SET.motion=false; savePrefs(); syncSettingsUI();
+    el("startScreen").classList.add("noMotion");
+    this.textContent=t("skipCinematic")+" ✓";
+  });
+  el("menuLangBtn").addEventListener("click",function(){
+    applyLanguage(SET.language==="en"?"ar":"en"); });
+  el("menuSettingsTop").addEventListener("click",function(){ openSettings("menu"); });
+  el("menuNewBtn").addEventListener("click",function(){ syncWorldForm(); showMenuScreen("newGameScreen"); });
+  el("menuContinueBtn").addEventListener("click",function(){
+    if(!G.ready){ toast(t("loadingIsland")); return; }
+    if(!continueSavedGame())toast(t("noSave")); });
+  el("menuMultiBtn").addEventListener("click",function(){ showMenuScreen("multiplayerScreen"); });
+  el("menuJoinBtn").addEventListener("click",function(){
+    showMenuScreen("multiplayerScreen");
+    setTimeout(function(){ el("roomInput").focus(); el("roomInput").select(); },80); });
+  el("menuSettingsBtn").addEventListener("click",function(){ openSettings("menu"); });
+  el("menuCustomizeBtn").addEventListener("click",function(){ showMenuScreen("customizeScreen"); });
+  el("menuExitBtn").addEventListener("click",function(){
+    el("exitFallback").classList.add("hidden"); showMenuScreen("exitScreen"); });
+  document.querySelectorAll("[data-back-menu]").forEach(function(btn){
+    btn.addEventListener("click",function(){ showMenuScreen("main"); }); });
+  el("confirmExitBtn").addEventListener("click",function(){
+    saveGame(); savePrefs();
+    try{ if(window.Android&&window.Android.exitApp)window.Android.exitApp(); }catch(e){}
+    try{ window.close(); }catch(e){}
+    setTimeout(function(){ el("exitFallback").classList.remove("hidden"); },350);
+  });
+
+  ["worldSizeSeg","difficultySeg"].forEach(function(id){
+    var box=el(id);
+    Array.prototype.forEach.call(box.children,function(btn){
+      btn.addEventListener("click",function(){ setSegmented(id,btn.getAttribute("data-value")); }); });
+  });
+  ["optNeeds","optCold","optHostile","optBots"].forEach(function(id){ bindSwitch(id); });
+  el("createWorldBtn").addEventListener("click",function(){
+    if(!G.ready){ toast(t("loadingIsland")); return; }
+    if(readSavedGame()&&!armButton(this,t("confirmCreate")))return;
+    beginNewWorld(readWorldForm(),false);
+  });
+
+  el("newRoomBtn").addEventListener("click",function(){ el("roomInput").value=randomRoom(); });
   el("copyRoomBtn").addEventListener("click",function(){
-    var code=(roomInput.value||"").trim().toUpperCase();
-    if(navigator.clipboard)navigator.clipboard.writeText(code).then(function(){
-      toast("اننسخ كود الغرفة "+code); });
-    else toast("كود الغرفة: "+code);
+    var code=currentRoomCode();
+    copyText(t("inviteText")+": "+code,t("copied")+" "+code); });
+  el("createRoomBtn").addEventListener("click",function(){ connectLobby(true); });
+  el("joinRoomBtn").addEventListener("click",function(){ connectLobby(false); });
+  el("enterWorldBtn").addEventListener("click",enterMultiplayerWorld);
+  el("roomInput").addEventListener("input",function(){
+    this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8); });
+
+  function syncName(value){
+    PROFILE.name=(value||"").trim()||PROFILE.name; net.name=PROFILE.name;
+    savePrefs(); applyProfileToUI(); sendHello(); refreshPlayersPlate();
+  }
+  ["nameInput","customNameInput","accountNameInput"].forEach(function(id){
+    el(id).addEventListener("change",function(){ syncName(this.value); }); });
+  function buildSwatches(id,colors,key){
+    var box=el(id);
+    colors.forEach(function(color){
+      var btn=document.createElement("button");
+      btn.className="swatch"; btn.style.background=color;
+      btn.setAttribute("data-color",color); btn.setAttribute("aria-label",color);
+      btn.addEventListener("click",function(){
+        PROFILE[key]=color; savePrefs(); applyProfileToUI(); sendHello();
+        toolKind=""; updateViewmodel();
+      });
+      box.appendChild(btn);
+    });
+  }
+  buildSwatches("jacketSwatches",["#b03a26","#2e5d7a","#5d6136","#7a4a7e","#a86a24","#2e7a6e","#3a3f44","#8c2a4a"],"jacket");
+  buildSwatches("capSwatches",["#5d6136","#2c2620","#b03a26","#2e5d7a","#d8b36a","#6b6e42","#3a3f44"],"cap");
+  buildSwatches("skinSwatches",["#f0c8a0","#e0aa7e","#c98e64","#a96f45","#7d4f2e","#5b3822"],"skin");
+  applyProfileToUI();
+  el("customDoneBtn").addEventListener("click",function(){
+    syncName(el("customNameInput").value); showMenuScreen("main"); });
+
+  /* settings navigation */
+  document.querySelectorAll("[data-settings-page]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var page=btn.getAttribute("data-settings-page");
+      document.querySelectorAll("[data-settings-page]").forEach(function(b){
+        b.classList.toggle("active",b===btn); });
+      document.querySelectorAll(".settingsPage").forEach(function(section){
+        section.classList.toggle("active",section.getAttribute("data-page")===page); });
+    });
   });
-  el("checkUpdateBtn").addEventListener("click",function(){ checkForUpdate(true); });
-  var vol=el("volSlider");
-  if(vol)vol.addEventListener("input",function(){
-    audioVol=vol.value/100; audioMuted=false;
-    el("muteBtn").textContent="كتم";
-    if(masterGain)masterGain.gain.value=audioVol; });
-  el("muteBtn").addEventListener("click",function(){
-    audioMuted=!audioMuted;
-    this.textContent=audioMuted?"شغّل الصوت":"كتم";
-    if(masterGain)masterGain.gain.value=audioMuted?0:audioVol; });
+  el("settingsBackBtn").addEventListener("click",closeSettings);
+  document.querySelectorAll("[data-quality]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      applyQuality(btn.getAttribute("data-quality"));
+      toast(t("graphics")+": "+btn.textContent.trim()); }); });
+
+  function bindRange(id,apply){
+    var node=el(id); if(!node)return;
+    node.addEventListener("input",function(){ apply(+node.value); applySettings(); });
+  }
+  bindRange("setRes",function(v){ SET.res=v/100; });
+  bindRange("setView",function(v){ SET.view=v; });
+  bindRange("setVeg",function(v){ SET.veg=v/100; });
+  bindRange("setSens",function(v){ SET.sens=v/100; });
+  bindRange("setBtn",function(v){ SET.btn=v/100; });
+  bindRange("setJoySens",function(v){ SET.joySens=v/100; });
+  bindRange("setHudOpacity",function(v){ SET.hudOpacity=v/100; });
+  bindRange("setMasterVol",function(v){ SET.master=v/100; SET.muted=false; });
+  bindRange("setMusicVol",function(v){ SET.music=v/100; initAudio(); });
+  bindRange("setEnvVol",function(v){ SET.env=v/100; });
+  bindRange("setSfxVol",function(v){ SET.sfx=v/100; });
+  bindRange("setFov",function(v){ SET.fov=v; camera.fov=v; camera.updateProjectionMatrix(); });
+  bindRange("setCrossSize",function(v){ SET.crossSize=v; });
+  function bindSelect(id,apply){
+    var node=el(id); if(!node)return;
+    node.addEventListener("change",function(){ apply(node.value); applySettings(); });
+  }
+  bindSelect("setShadow",function(v){ SET.shadow=+v; });
+  bindSelect("setTex",function(v){ SET.tex=+v; });
+  bindSelect("setFps",function(v){ SET.fps=+v; });
+  bindSelect("setAA",function(v){ SET.aa=v; toast(t("aaRestart"),3200); });
+  bindSelect("setHudLayout",function(v){ SET.hudLayout=v; });
+  bindSelect("setCrossStyle",function(v){ SET.crossStyle=v; });
+  bindSelect("setCrossColor",function(v){ SET.crossColor=v; });
+  bindSelect("setHudVisibility",function(v){ SET.hudVisibility=v; });
+  el("setLanguage").addEventListener("change",function(){ applyLanguage(this.value); });
+  bindSwitch("setMotion",function(v){ SET.motion=v; applySettings(); });
+  bindSwitch("setInvert",function(v){ SET.invertY=v; applySettings(); });
+  bindSwitch("setVibration",function(v){ SET.vibration=v; applySettings(); if(v)vibrate(35); });
+  bindSwitch("setMute",function(v){ SET.muted=v; applySettings(); });
+  bindSwitch("setDamageIndicators",function(v){ SET.damageIndicators=v; applySettings(); });
+  bindSwitch("setShowName",function(v){ SET.showName=v; applySettings(); sendHello(); });
+
+  el("exportSaveBtn").addEventListener("click",function(){
+    var save=G.started?serializeSave():readSavedGame();
+    if(!save){ toast(t("noSaveExport")); return; }
+    downloadText("asheland-save.json",JSON.stringify(save,null,2));
+    toast(t("exported")); });
+  el("importSaveBtn").addEventListener("click",function(){ el("importSaveFile").click(); });
+  el("importSaveFile").addEventListener("change",function(){
+    var file=this.files&&this.files[0]; if(!file)return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var save=JSON.parse(String(reader.result||""));
+        if(!save||!save.inv||!Array.isArray(save.edits))throw new Error("invalid");
+        rcWriteJSON(RC_SAVE_KEY,save);
+        rcWriteJSON("rustcraft.autoContinue.v1",true);
+        toast(t("imported"),3200);
+        setTimeout(function(){ location.reload(); },500);
+      }catch(e){ toast(t("invalidSave")); }
+    };
+    reader.readAsText(file); this.value="";
+  });
+  el("deleteSaveBtn").addEventListener("click",function(){
+    if(!armButton(this,t("confirmDelete")))return;
+    rcRemove(RC_SAVE_KEY); saveDisabled=true; refreshContinue();
+    el("dataStatus").textContent=t("deleted"); toast(t("deleted")); });
+  el("resetSettingsBtn").addEventListener("click",function(){
+    if(!armButton(this,t("confirmReset")))return;
+    var lang=SET.language;
+    Object.assign(SET,DEFAULT_SET); SET.language=lang;
+    applySettings(); applyLanguage(lang);
+    el("dataStatus").textContent=t("settingsReset"); toast(t("settingsReset")); });
+  el("checkUpdateBtn").addEventListener("click",function(){
+    el("settingsUpdateStatus").textContent=t("checkingUpdates");
+    checkForUpdate(true); });
+  el("reportProblemBtn").addEventListener("click",function(){
+    var perf=window.__rc&&window.__rc.perf?window.__rc.perf():{};
+    var report=["Asheland "+GAME_VERSION,"Quality: "+SET.quality,
+      "FPS: "+(perf.fps||Math.round(fpsEMA)),"Draw calls: "+(perf.calls||"?"),
+      "Triangles: "+(perf.triangles||"?"),"Pixel ratio: "+(perf.pixelRatio||renderer.getPixelRatio()),
+      "Screen: "+innerWidth+"x"+innerHeight,"Language: "+SET.language,
+      "Online: "+(!!net.online),"User agent: "+navigator.userAgent].join("\n");
+    copyText(report,t("reportCopied")); });
+
+  /* pause actions not owned by bindInput */
+  el("pauseSettingsBtn").addEventListener("click",function(){ openSettings("pause"); });
+  el("saveNowBtn").addEventListener("click",function(){
+    toast(saveGame()?t("saved"):t("noSave")); });
+  el("mainMenuBtn").addEventListener("click",returnToMainMenu);
   el("landscapeBtn").addEventListener("click",function(){ tryLandscape();
-    toast("إذا ما دارت الشاشة، دوّر الموبايل بإيدك"); });
+    toast(t("rotateLandscape")); });
   el("rotateOkBtn").addEventListener("click",function(){ tryLandscape(); checkRotate(); });
   el("rotateDismissBtn").addEventListener("click",function(){
     rotateDismissed=true; checkRotate(); });
-  document.querySelectorAll("button").forEach(function(b){
-    b.addEventListener("click",function(){ initAudio(); SFX.click(); }); });
-  el("updateNowBtn").addEventListener("click",applyUpdate);
+  el("updateNowBtn").addEventListener("click",function(){ saveGame(); applyUpdate(); });
   el("updateLaterBtn").addEventListener("click",function(){
     el("updateBanner").classList.add("hidden"); });
+
+  window.addEventListener("keydown",function(e){
+    if(e.code!=="Escape")return;
+    if(!el("settingsScreen").classList.contains("hidden"))closeSettings();
+    else if(!G.started&&menuScreen!=="main")showMenuScreen("main");
+    else if(G.started&&!G.paused){ refreshPause();
+      el("pauseScreen").classList.remove("hidden"); G.paused=true; saveGame(); }
+  });
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden)saveGame(); });
+  window.addEventListener("beforeunload",function(){ saveGame(); savePrefs(); });
+  setInterval(function(){ if(G.started&&!G.paused)saveGame(); },15000);
+
   /* restore save after an in-game update */
   if(location.hash.indexOf("#save=")===0){
     try{ var s=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6)))));
       history.replaceState(null,"",location.pathname+location.search);
+      rcWriteJSON(RC_SAVE_KEY,s);
       if(G.ready)restoreSave(s); else pendingSave=s;
     }catch(e){}
   }
-  setTimeout(function(){ checkForUpdate(false); },900);
+  setTimeout(function(){ checkForUpdate(false); },1200);
   setInterval(function(){ checkForUpdate(false); },10*60*1000);
 })();
+
 </script>
 </body>
 </html>
